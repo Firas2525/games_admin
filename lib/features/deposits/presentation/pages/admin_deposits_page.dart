@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/services/service_locator.dart';
+import '../../../../core/utils/app_time_utils.dart';
 import 'admin_deposit_methods_page.dart';
 
 class AdminDepositsPage extends StatefulWidget {
@@ -66,16 +67,37 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
 
   Future<void> _acceptDeposit(Map<String, dynamic> dep) async {
     final id = dep['_id'] ?? dep['id'];
-    final user = dep['userId'] as Map<String, dynamic>?;
-    final userName = user?['name'] ?? dep['userName'] ?? 'الزبون';
-    final userEmail = user?['email'] ?? dep['userEmail'] ?? '';
-    final netAmount = dep['netAmount'] ?? dep['amount'];
-    final currency = dep['creditCurrency'] ?? 'USD';
-    final isCustom = dep['currencyType'] == 'OTHER' || dep['ratePerUsd'] != null;
-    final currencyUnit = dep['currencyUnit'] ?? dep['sourceCurrency'] ?? '';
-    final ratePerUsd = dep['ratePerUsd'];
+    final user = dep['userId'] is Map ? Map<String, dynamic>.from(dep['userId'] as Map) : null;
+    final userName = user?['name']?.toString() ?? dep['userName']?.toString() ?? 'الزبون';
+    final userEmail = user?['email']?.toString() ?? dep['userEmail']?.toString() ?? '';
+    final netAmount = dep['netAmount'] ?? dep['amount'] ?? 0;
+    final currency = dep['creditCurrency']?.toString() ?? 'USD';
+    final sourceCurrency = dep['sourceCurrency']?.toString() ?? 'USD';
+    final rawCurrencyUnit = dep['currencyUnit']?.toString() ?? '';
+    final String currencyUnit = (rawCurrencyUnit.isNotEmpty && rawCurrencyUnit != '1')
+        ? rawCurrencyUnit
+        : (sourceCurrency.toUpperCase() == 'SYP' ? 'ل.س' : sourceCurrency);
+
+    final num? rawExchangeRate = dep['exchangeRate'] as num?;
+    final num? rawRatePerUsd = dep['ratePerUsd'] as num?;
+    final num? amountInUsdNum = dep['amountInUsd'] as num?;
+    final num? amountNum = dep['amount'] as num?;
+
+    num? displayRate;
+    if (rawExchangeRate != null && rawExchangeRate > 1) {
+      displayRate = rawExchangeRate;
+    } else if (rawRatePerUsd != null && rawRatePerUsd > 1) {
+      displayRate = rawRatePerUsd;
+    } else if (amountInUsdNum != null && amountInUsdNum > 0 && amountNum != null && amountNum > 0) {
+      final calc = (amountNum / amountInUsdNum);
+      if (calc > 1.05) displayRate = calc.round();
+    }
+    final String formattedDisplayRate = displayRate != null
+        ? ((displayRate % 1 == 0) ? displayRate.toInt().toString() : displayRate.toStringAsFixed(2))
+        : '';
+    final isCustomOrSyp = dep['currencyType'] == 'OTHER' || sourceCurrency.toUpperCase() == 'SYP' || displayRate != null;
     final amountInUsd = dep['amountInUsd'];
-    final sourceAmount = dep['amount'];
+    final sourceAmount = dep['amount'] ?? 0;
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -129,7 +151,7 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
                         ],
                       ),
                     ],
-                    if (isCustom) ...[
+                    if (isCustomOrSyp) ...[
                       const SizedBox(height: 6),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -138,13 +160,13 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
                           Text('$sourceAmount $currencyUnit', style: const TextStyle(color: Color(0xFFC4B5FD), fontWeight: FontWeight.bold, fontSize: 12.5)),
                         ],
                       ),
-                      if (ratePerUsd != null) ...[
+                      if (displayRate != null) ...[
                         const SizedBox(height: 4),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text('سعر الصرف للدولار:', style: TextStyle(color: Colors.white60, fontSize: 11.5)),
-                            Text('1\$ = $ratePerUsd $currencyUnit', style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11.5)),
+                            Text('1\$ = $formattedDisplayRate $currencyUnit', style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11.5)),
                           ],
                         ),
                       ],
@@ -675,11 +697,11 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
   }
 
   Widget _buildResponsiveDepositCard(Map<String, dynamic> dep) {
-    final user = dep['userId'] as Map<String, dynamic>?;
-    final userName = user?['name'] ?? dep['userName'] ?? 'الزبون';
-    final userEmail = user?['email'] ?? dep['userEmail'] ?? '';
+    final user = dep['userId'] is Map ? Map<String, dynamic>.from(dep['userId'] as Map) : null;
+    final userName = user?['name']?.toString() ?? dep['userName']?.toString() ?? 'الزبون';
+    final userEmail = user?['email']?.toString() ?? dep['userEmail']?.toString() ?? '';
     final userBalance = (user?['balance'] as num?)?.toDouble() ?? 0.0;
-    final userCurrency = user?['currency'] ?? 'USD';
+    final userCurrency = user?['currency']?.toString() ?? 'USD';
 
     final depositId = dep['depositId'] ?? '';
     final methodTitle = dep['methodTitle'] ?? 'طريقة إيداع';
@@ -687,11 +709,30 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
     final netAmount = dep['netAmount'] ?? amount;
     final feeAmount = dep['feeAmount'] ?? 0;
     final feePercent = dep['feePercent'] ?? 0;
-    final sourceCurrency = dep['sourceCurrency'] ?? 'USD';
-    final creditCurrency = dep['creditCurrency'] ?? 'USD';
-    final isCustom = dep['currencyType'] == 'OTHER' || dep['ratePerUsd'] != null;
-    final currencyUnit = dep['currencyUnit'] ?? sourceCurrency;
-    final ratePerUsd = dep['ratePerUsd'];
+    final sourceCurrency = dep['sourceCurrency']?.toString() ?? 'USD';
+    final creditCurrency = dep['creditCurrency']?.toString() ?? 'USD';
+    final rawCurrencyUnit = dep['currencyUnit']?.toString() ?? '';
+    final String currencyUnit = (rawCurrencyUnit.isNotEmpty && rawCurrencyUnit != '1')
+        ? rawCurrencyUnit
+        : (sourceCurrency.toUpperCase() == 'SYP' ? 'ل.س' : sourceCurrency);
+
+    final num? rawExchangeRate = dep['exchangeRate'] as num?;
+    final num? rawRatePerUsd = dep['ratePerUsd'] as num?;
+    final num? amountInUsdNum = dep['amountInUsd'] as num?;
+    final num? amountNum = dep['amount'] as num?;
+
+    num? displayRate;
+    if (rawExchangeRate != null && rawExchangeRate > 1) {
+      displayRate = rawExchangeRate;
+    } else if (rawRatePerUsd != null && rawRatePerUsd > 1) {
+      displayRate = rawRatePerUsd;
+    } else if (amountInUsdNum != null && amountInUsdNum > 0 && amountNum != null && amountNum > 0) {
+      final calc = (amountNum / amountInUsdNum);
+      if (calc > 1.05) displayRate = calc.round();
+    }
+    final String formattedDisplayRate = displayRate != null
+        ? ((displayRate % 1 == 0) ? displayRate.toInt().toString() : displayRate.toStringAsFixed(2))
+        : '';
     final amountInUsd = dep['amountInUsd'];
     final operationNumber = dep['operationNumber'] ?? '';
     final note = dep['note'] ?? '';
@@ -721,9 +762,7 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
         statusIcon = Icons.hourglass_top_rounded;
     }
 
-    final formattedDate = createdAt.toString().isNotEmpty
-        ? createdAt.toString().replaceFirst('T', ' ').split('.').first
-        : '';
+    final formattedDate = AppTimeUtils.formatGmt3Arabic12h(createdAt);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -742,15 +781,18 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Header: User Profile, Balance, Status Badge
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF141D30),
-              borderRadius: const BorderRadius.only(topLeft: Radius.circular(18), topRight: Radius.circular(18)),
-              border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
-            ),
-            child: Row(
+          // Top Header: User Profile, Balance, Status Badge (Tappable to review & approve when pending)
+          InkWell(
+            onTap: status == 'pending' ? () => _acceptDeposit(dep) : null,
+            borderRadius: const BorderRadius.only(topLeft: Radius.circular(18), topRight: Radius.circular(18)),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF141D30),
+                borderRadius: const BorderRadius.only(topLeft: Radius.circular(18), topRight: Radius.circular(18)),
+                border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
+              ),
+              child: Row(
               children: [
                 CircleAvatar(
                   radius: 18,
@@ -831,6 +873,7 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
               ],
             ),
           ),
+        ),
 
           // Main Ticket Body: Financial breakdown & verification
           Padding(
@@ -864,7 +907,7 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
                           ),
                         ],
                       ),
-                      if (isCustom && ratePerUsd != null) ...[
+                      if (displayRate != null) ...[
                         const SizedBox(height: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -877,7 +920,7 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                '🌍 سعر التحويل: 1\$ = $ratePerUsd $currencyUnit',
+                                '🌍 سعر التحويل: 1\$ = $formattedDisplayRate $currencyUnit',
                                 style: const TextStyle(color: Color(0xFFC4B5FD), fontSize: 11, fontWeight: FontWeight.bold),
                               ),
                               if (amountInUsd != null)

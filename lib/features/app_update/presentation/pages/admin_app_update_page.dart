@@ -683,10 +683,15 @@ class _AdminAppUpdatePageState extends State<AdminAppUpdatePage> {
             ),
           ),
 
+          const SizedBox(height: 18),
           const SizedBox(height: 20),
           const Divider(color: Colors.white12),
           const SizedBox(height: 10),
 
+          // Update / Download URL
+          const Text('رابط التحديث / التحميل (Download URL):',
+              style: TextStyle(color: Colors.white70, fontSize: 12)),
+          const SizedBox(height: 6),
           // 1. Source APK File Link (Changes frequently)
           Row(
             children: [

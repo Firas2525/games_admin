@@ -1167,7 +1167,20 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
                               isBold: true,
                             ),
                           ],
-                          if (req['adminReceiverId'] != null && req['adminReceiverId'].toString().isNotEmpty) ...[
+                          if (req['adminFields'] is List && (req['adminFields'] as List).isNotEmpty) ...[
+                            for (final af in (req['adminFields'] as List)) ...[
+                              if (af is Map && af['value'] != null && af['value'].toString().isNotEmpty) ...[
+                                const SizedBox(height: 7),
+                                _buildDetailRow(
+                                  af['label']?.toString().isNotEmpty == true
+                                      ? af['label'].toString()
+                                      : 'معرّف تحويل الأدمن',
+                                  af['value'].toString(),
+                                  copyValue: af['value'].toString(),
+                                ),
+                              ],
+                            ],
+                          ] else if (req['adminReceiverId'] != null && req['adminReceiverId'].toString().isNotEmpty) ...[
                             const SizedBox(height: 7),
                             _buildDetailRow(
                               'معرّف تحويل الأدمن',

@@ -6,6 +6,20 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/services/service_locator.dart';
 
+class AdminReceivingField {
+  final TextEditingController labelCtrl;
+  final TextEditingController valueCtrl;
+
+  AdminReceivingField({String label = '', String value = ''})
+      : labelCtrl = TextEditingController(text: label),
+        valueCtrl = TextEditingController(text: value);
+
+  void dispose() {
+    labelCtrl.dispose();
+    valueCtrl.dispose();
+  }
+}
+
 class AdminSalaryServiceFormPage extends StatefulWidget {
   final dynamic service;
 
@@ -33,6 +47,8 @@ class _AdminSalaryServiceFormPageState
   final TextEditingController _testQtyCtrl = TextEditingController(
     text: '10000',
   );
+
+  final List<AdminReceivingField> _adminReceivingFields = [];
 
   double _exchangeRateUsdToSyp = 15000.0;
   bool _isEdit = false;
@@ -86,6 +102,31 @@ class _AdminSalaryServiceFormPageState
     } else {
       _requiredFields = ['معرف الحساب / الآيدي'];
     }
+
+    if (_isEdit && s != null) {
+      if (s['adminFields'] is List && (s['adminFields'] as List).isNotEmpty) {
+        for (final f in (s['adminFields'] as List)) {
+          if (f is Map) {
+            _adminReceivingFields.add(AdminReceivingField(
+              label: (f['label'] ?? '').toString(),
+              value: (f['value'] ?? '').toString(),
+            ));
+          }
+        }
+      } else if (s['adminReceiverId'] != null &&
+          s['adminReceiverId'].toString().trim().isNotEmpty) {
+        _adminReceivingFields.add(AdminReceivingField(
+          label: 'ID حساب الآدمن للاستلام',
+          value: s['adminReceiverId'].toString().trim(),
+        ));
+      }
+    }
+    if (_adminReceivingFields.isEmpty) {
+      _adminReceivingFields.add(AdminReceivingField(
+        label: 'ID حساب الآدمن للاستلام',
+        value: '',
+      ));
+    }
   }
 
   Future<void> _loadExchangeRate() async {
@@ -112,6 +153,9 @@ class _AdminSalaryServiceFormPageState
     _nameCtrl.dispose();
     _descCtrl.dispose();
     _adminReceiverIdCtrl.dispose();
+    for (final f in _adminReceivingFields) {
+      f.dispose();
+    }
     _minCtrl.dispose();
     _maxCtrl.dispose();
     _unitNameCtrl.dispose();
@@ -211,11 +255,27 @@ class _AdminSalaryServiceFormPageState
         ? _unitNameCtrl.text.trim()
         : 'كوينز';
 
+    final validAdminFields = _adminReceivingFields
+        .where((f) =>
+            f.valueCtrl.text.trim().isNotEmpty ||
+            f.labelCtrl.text.trim().isNotEmpty)
+        .map((f) => {
+              'label': f.labelCtrl.text.trim().isNotEmpty
+                  ? f.labelCtrl.text.trim()
+                  : 'بيانات الاستلام',
+              'value': f.valueCtrl.text.trim(),
+            })
+        .toList();
+
+    final primaryReceiverId =
+        validAdminFields.isNotEmpty ? validAdminFields.first['value']! : '';
+
     final body = {
       'name': _nameCtrl.text.trim(),
       'description': _descCtrl.text.trim(),
       'imageUrl': finalImageUrl,
-      'adminReceiverId': _adminReceiverIdCtrl.text.trim(),
+      'adminReceiverId': primaryReceiverId,
+      'adminFields': validAdminFields,
       'withdrawalType': 'coins',
       'coinsPerUnit': coinsUnit,
       'dollarsPerUnit': dollarsUnit,
@@ -332,25 +392,8 @@ class _AdminSalaryServiceFormPageState
                 ),
                 const SizedBox(height: 14),
 
-                // 3.1 Admin Receiver ID (حساب الآدمن للاستلام)
-                TextFormField(
-                  controller: _adminReceiverIdCtrl,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  decoration: _inputDecoration(
-                    'ID حساب الآدمن للاستلام *',
-                    'مثال: 987654321 (الآيدي الذي سيقوم المستخدم بتحويل الرصيد إليه داخل التطبيق)',
-                    icon: Icons.account_box_rounded,
-                  ),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'يرجى إدخال ID حساب الآدمن لاستلام التحويل';
-                    }
-                    return null;
-                  },
-                ),
+                // 3.1 Admin Receiving Accounts & Dynamic Methods (بيانات وحسابات الاستلام للأدمن)
+                _buildAdminReceivingAccountsSection(),
                 const SizedBox(height: 16),
 
                 // 3.2 Currency & Conversion Section (تفعيل الكوينزات أو الدولار)
@@ -1008,6 +1051,251 @@ class _AdminSalaryServiceFormPageState
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAdminReceivingAccountsSection() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF131F35),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFF0284C7).withValues(alpha: 0.35),
+          width: 1.2,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.account_balance_wallet_rounded,
+                  color: Color(0xFF38BDF8),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'بيانات وحسابات الاستلام الخاصة بك (للأدمن) *',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'أضف الحسابات أو العناوين التي سيحول الزبون الرصيد إليها (USDT, ايباي, رابط, ID...)',
+                      style: TextStyle(color: Colors.white54, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Dynamic fields list
+          ...List.generate(_adminReceivingFields.length, (index) {
+            final field = _adminReceivingFields[index];
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1424),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF0284C7).withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'حساب استلام #${index + 1}',
+                              style: const TextStyle(
+                                color: Color(0xFF38BDF8),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_adminReceivingFields.length > 1)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: Colors.redAccent,
+                            size: 20,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          tooltip: 'حذف هذا الحساب',
+                          onPressed: () {
+                            setState(() {
+                              final removed = _adminReceivingFields.removeAt(index);
+                              removed.dispose();
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: field.labelCtrl,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: _inputDecoration(
+                      'اسم أو عنوان الحقل (يظهر للزبون)',
+                      'مثال: USDT (BEP-20)، حساب eBay، رابط التحويل، معرف الحساب...',
+                      icon: Icons.title_rounded,
+                    ),
+                    validator: (val) {
+                      if (index == 0 && (val == null || val.trim().isEmpty)) {
+                        return 'يرجى كتابة عنوان لطريقة الاستلام';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: field.valueCtrl,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                    decoration: _inputDecoration(
+                      'الآيدي / الرابط / العنوان / الحساب *',
+                      'مثال: 0x71C... أو https://... أو اسم الحساب أو 987654321',
+                      icon: Icons.copy_rounded,
+                    ),
+                    validator: (val) {
+                      if (index == 0 && (val == null || val.trim().isEmpty)) {
+                        return 'يرجى إدخال عنوان أو رقم الحساب للاستلام';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
+            );
+          }),
+
+          const SizedBox(height: 4),
+
+          // Quick Preset Suggestions
+          const Text(
+            'نماذج جاهزة للاختيار السريع:',
+            style: TextStyle(color: Colors.white38, fontSize: 11),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              _buildQuickPresetChip('USDT (BEP-20)'),
+              _buildQuickPresetChip('USDT (TRC-20)'),
+              _buildQuickPresetChip('حساب eBay للاستلام'),
+              _buildQuickPresetChip('رابط التحويل المباشر'),
+              _buildQuickPresetChip('ID حساب الأدمن للاستلام'),
+              _buildQuickPresetChip('ايميل PayPal'),
+            ],
+          ),
+
+          const SizedBox(height: 12),
+
+          // Add field button
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF38BDF8),
+                side: const BorderSide(color: Color(0xFF38BDF8)),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+              label: const Text(
+                '+ إضافة طريقة أو حساب استلام إضافي',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12.5,
+                ),
+              ),
+              onPressed: () {
+                setState(() {
+                  _adminReceivingFields.add(AdminReceivingField(
+                    label: '',
+                    value: '',
+                  ));
+                });
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickPresetChip(String label) {
+    return InkWell(
+      onTap: () {
+        setState(() {
+          final lastField =
+              _adminReceivingFields.isNotEmpty ? _adminReceivingFields.last : null;
+          if (lastField != null && lastField.labelCtrl.text.trim().isEmpty) {
+            lastField.labelCtrl.text = label;
+          } else {
+            _adminReceivingFields.add(AdminReceivingField(label: label, value: ''));
+          }
+        });
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: const Color(0xFF38BDF8).withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.flash_on_rounded, size: 12, color: Color(0xFF38BDF8)),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -22,14 +22,15 @@ class _AdminAppUpdatePageState extends State<AdminAppUpdatePage> {
   late final TextEditingController _apkFileController;
   late final TextEditingController _urlController;
 
+  bool _isUpdateEnabled = true;
   bool _isForceUpdate = false;
   String? _updatedAtStr;
 
   @override
   void initState() {
     super.initState();
-    _versionController = TextEditingController(text: '1.0.0');
-    _buildNumberController = TextEditingController(text: '1');
+    _versionController = TextEditingController(text: '1.0.1');
+    _buildNumberController = TextEditingController(text: '2');
     _titleController = TextEditingController(text: 'تحديث جديد متوفر 🚀');
     _notesController = TextEditingController(
       text: 'يتوفر إصدار جديد يحتوي على تحسينات هامة وسرعة أكبر في تنفيذ الطلبات وإصلاحات عامة.',
@@ -59,8 +60,9 @@ class _AdminAppUpdatePageState extends State<AdminAppUpdatePage> {
       if (res.data != null && res.data['data'] != null && mounted) {
         final data = res.data['data'] as Map<String, dynamic>;
         setState(() {
-          _versionController.text = (data['latestVersion'] ?? '1.0.0').toString();
-          _buildNumberController.text = (data['latestBuildNumber'] ?? '1').toString();
+          _versionController.text = (data['latestVersion'] ?? '1.0.1').toString();
+          _buildNumberController.text = (data['latestBuildNumber'] ?? '2').toString();
+          _isUpdateEnabled = data['isUpdateEnabled'] != false;
           _isForceUpdate = data['isForceUpdate'] == true;
           _titleController.text = (data['updateTitle'] ?? 'تحديث جديد متوفر 🚀').toString();
           _notesController.text = (data['updateNotes'] ?? '').toString();
@@ -108,6 +110,7 @@ class _AdminAppUpdatePageState extends State<AdminAppUpdatePage> {
       final res = await sl<ApiClient>().post(
         '/settings/app-update',
         data: {
+          'isUpdateEnabled': _isUpdateEnabled,
           'appVersion': version,
           'appBuildNumber': buildNumber,
           'isForceUpdate': _isForceUpdate,
@@ -449,11 +452,64 @@ class _AdminAppUpdatePageState extends State<AdminAppUpdatePage> {
   }
 
   Widget _buildLiveStatusCard() {
+    if (!_isUpdateEnabled) {
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.amber.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.pause_circle_outline_rounded, color: Colors.amber, size: 24),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'طلب التحديث معطّل حالياً ⏸️',
+                    style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'لن يطلب التطبيق التحديث من أي مستخدم حتى تقوم بتفعيل خيار "طلب التحديث من المستخدمين" بالأسفل.',
+              style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4),
+            ),
+            const Divider(color: Colors.white12, height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'الإصدار المسجل بالسيرفر: v${_versionController.text} (${_buildNumberController.text})',
+                  style: const TextStyle(
+                    color: Color(0xFF38BDF8),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+                if (_updatedAtStr != null)
+                  Text(
+                    'آخر تعديل: ${_updatedAtStr!.split("T").first}',
+                    style: const TextStyle(color: Colors.white38, fontSize: 10.5),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
     final color = _isForceUpdate ? const Color(0xFFEF4444) : const Color(0xFF10B981);
     final icon = _isForceUpdate ? Icons.warning_amber_rounded : Icons.check_circle_outline_rounded;
     final statusText = _isForceUpdate ? 'التحديث الإجباري مفعل ⚠️' : 'التحديث الاختياري مفعّل ✅';
     final descText = _isForceUpdate
-        ? 'أي مستخدم يمتلك نسخة أقدم لن يتمكن من استخدام التطبيق بدون التحديث أولاً.'
+        ? 'أي مستخدم يمتلك نسخة أقدم من الإصدار المسجل لن يتمكن من استخدام التطبيق بدون التحديث أولاً.'
         : 'سيظهر إشعار للمستخدمين بوجود نسخة جديدة، مع إمكانية التخطي والمتابعة لاحقاً.';
 
     return Container(
@@ -582,6 +638,64 @@ class _AdminAppUpdatePageState extends State<AdminAppUpdatePage> {
           ),
 
           const SizedBox(height: 18),
+
+          // Master Switch: Enable/Disable Update Prompts
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _isUpdateEnabled
+                  ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                  : const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: _isUpdateEnabled
+                    ? const Color(0xFF10B981).withValues(alpha: 0.4)
+                    : Colors.white12,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _isUpdateEnabled ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
+                  color: _isUpdateEnabled ? const Color(0xFF10B981) : Colors.white54,
+                  size: 24,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'طلب التحديث من المستخدمين',
+                        style: TextStyle(
+                          color: _isUpdateEnabled ? Colors.white : Colors.white70,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _isUpdateEnabled
+                            ? 'مفعّل: يظهر إشعار التحديث لأي مستخدم لديه نسخة أقدم من هذا الإصدار.'
+                            : 'معطّل: لن يطلب التطبيق التحديث من المستخدمين أبداً.',
+                        style: TextStyle(
+                          color: _isUpdateEnabled ? const Color(0xFFA7F3D0) : Colors.white38,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: _isUpdateEnabled,
+                  activeColor: const Color(0xFF10B981),
+                  onChanged: (val) => setState(() => _isUpdateEnabled = val),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
 
           // Force Update Switch (الخيار الأهم للمستخدم)
           Container(

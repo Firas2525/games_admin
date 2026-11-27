@@ -29,11 +29,12 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
   late TextEditingController _ratePerUsdController;
   final TextEditingController _newFieldCtrl = TextEditingController();
 
-  List<String> _requiredFields = [];
+  List<Map<String, dynamic>> _customFields = [];
+  bool _newFieldIsRequired = true;
+  late String _receiptImageMode; // 'hidden', 'optional', 'required'
   late String _selectedCurrency;
   late String _selectedIcon;
   late bool _isEnabled;
-  late bool _requiresReceiptImage;
   late bool _requiresVerification;
   bool _isSaving = false;
   bool _isUploadingImage = false;
@@ -72,13 +73,36 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     _selectedCurrency = m?['currencyType'] ?? (m?['isCustomCurrency'] == true ? 'OTHER' : (m?['currency'] ?? 'USD'));
     _selectedIcon = m?['iconKey'] ?? 'card';
     _isEnabled = m?['isEnabled'] ?? true;
-    _requiresReceiptImage = m?['requiresReceiptImage'] ?? false;
     _requiresVerification = m?['requiresVerification'] ?? false;
 
-    if (m?['requiredFields'] is List) {
-      _requiredFields = List<String>.from(m!['requiredFields']);
+    final allowImg = m?['allowReceiptImage'] != false;
+    final reqImg = m?['requiresReceiptImage'] == true;
+    if (!allowImg) {
+      _receiptImageMode = 'hidden';
+    } else if (reqImg) {
+      _receiptImageMode = 'required';
     } else {
-      _requiredFields = ['رقم العملية / إشعار التحويل'];
+      _receiptImageMode = 'optional';
+    }
+
+    if (m?['customFields'] is List && (m!['customFields'] as List).isNotEmpty) {
+      _customFields = (m!['customFields'] as List).map((e) {
+        if (e is Map) {
+          return {'name': e['name']?.toString() ?? '', 'required': e['required'] != false};
+        }
+        return {'name': e.toString(), 'required': true};
+      }).where((e) => (e['name'] as String).isNotEmpty).toList();
+    } else if (m?['requiredFields'] is List && (m!['requiredFields'] as List).isNotEmpty) {
+      _customFields = (m!['requiredFields'] as List)
+          .map((e) => {'name': e.toString().trim(), 'required': true})
+          .where((e) => (e['name'] as String).isNotEmpty)
+          .toList();
+    } else if (m == null) {
+      _customFields = [
+        {'name': 'رقم العملية / إشعار التحويل', 'required': true},
+      ];
+    } else {
+      _customFields = [];
     }
   }
 
@@ -195,9 +219,14 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       'maxDeposit': double.tryParse(_maxDepositController.text.trim()) ?? 100000,
       'instructions': _instructionsController.text.trim(),
       'isEnabled': _isEnabled,
-      'requiresReceiptImage': _requiresReceiptImage,
+      'allowReceiptImage': _receiptImageMode != 'hidden',
+      'requiresReceiptImage': _receiptImageMode == 'required',
       'requiresVerification': _requiresVerification,
-      'requiredFields': _requiredFields,
+      'customFields': _customFields,
+      'requiredFields': _customFields
+          .where((f) => f['required'] == true)
+          .map((f) => f['name'].toString().trim())
+          .toList(),
     };
 
     try {
@@ -605,54 +634,54 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               _buildSectionHeader('5. خيارات التحقق والتفعيل', Icons.verified_user_rounded),
               const SizedBox(height: 12),
               _buildCardContainer([
-                // Require Receipt Image Checkbox
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _requiresReceiptImage
-                        ? const Color(0xFF0284C7).withValues(alpha: 0.15)
-                        : const Color(0xFF1E293B).withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _requiresReceiptImage ? const Color(0xFF0284C7) : Colors.white12,
-                      width: 1.2,
+                // Receipt Image Mode Selector
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.add_a_photo_rounded, color: Color(0xFF38BDF8), size: 20),
+                        SizedBox(width: 8),
+                        Text(
+                          'صورة إشعار التحويل (وصل / سكرين شوت 📷):',
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                      ],
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(10),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'تحكم بما إذا كانت خانة إرفاق الصورة تظهر للزبون عند الدفع، وهل هي إجبارية أم اختيارية:',
+                      style: TextStyle(color: Colors.white60, fontSize: 11),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        _buildReceiptModeOption(
+                          mode: 'hidden',
+                          title: 'مخفية (معطلة)',
+                          desc: 'لا تظهر للزبون نهائياً',
+                          icon: Icons.visibility_off_rounded,
+                          color: const Color(0xFFEF4444),
                         ),
-                        child: const Icon(Icons.add_a_photo_rounded, color: Color(0xFF38BDF8), size: 22),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'إلزام الزبون بإرفاق صورة إشعار التحويل 📷',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'عند تفعيل هذا الخيار، لن يتمكن الزبون من إتمام طلب الإيداع إلا بعد رفع صورة الإشعار أو لقطة الشاشة.',
-                              style: TextStyle(color: Colors.white60, fontSize: 11.5),
-                            ),
-                          ],
+                        const SizedBox(width: 8),
+                        _buildReceiptModeOption(
+                          mode: 'optional',
+                          title: 'اختيارية',
+                          desc: 'تظهر مع إمكانية التخطي',
+                          icon: Icons.photo_library_outlined,
+                          color: const Color(0xFF38BDF8),
                         ),
-                      ),
-                      Checkbox(
-                        value: _requiresReceiptImage,
-                        activeColor: const Color(0xFF0284C7),
-                        checkColor: Colors.white,
-                        onChanged: (v) => setState(() => _requiresReceiptImage = v ?? false),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(width: 8),
+                        _buildReceiptModeOption(
+                          mode: 'required',
+                          title: 'إجبارية *',
+                          desc: 'لا يكتمل الطلب بدونها',
+                          icon: Icons.lock_clock_rounded,
+                          color: const Color(0xFF10B981),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
 
@@ -853,6 +882,58 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     );
   }
 
+  Widget _buildReceiptModeOption({
+    required String mode,
+    required String title,
+    required String desc,
+    required IconData icon,
+    required Color color,
+  }) {
+    final isSel = _receiptImageMode == mode;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _receiptImageMode = mode),
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          decoration: BoxDecoration(
+            color: isSel ? color.withValues(alpha: 0.18) : const Color(0xFF1E293B).withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: isSel ? color : Colors.white12,
+              width: isSel ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: isSel ? color : Colors.white54, size: 22),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isSel ? Colors.white : Colors.white70,
+                  fontSize: 12,
+                  fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                desc,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isSel ? color.withValues(alpha: 0.9) : Colors.white38,
+                  fontSize: 9.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildRequiredFieldsSection() {
     return _buildCardContainer([
       const Row(
@@ -861,7 +942,7 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'حدد الحقول المطلوب من الزبون إدخالها عند طلب الإيداع:',
+              'الحقول والبيانات المطلوبة من الزبون عند التحويل:',
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
             ),
           ),
@@ -869,51 +950,120 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       ),
       const SizedBox(height: 6),
       const Text(
-        'يمكنك تخصيص وتغيير أسماء الحقول حسب نوع الحوالة (مثال: رقم العملية، رقم الهاتف، اسم المحول، إلخ).',
+        'يمكنك تحديد أي حقل تريده (رقم عملية، اسم صاحب الحساب، كود، إلخ)، والتحكم بكل حقل هل هو إجباري أم اختياري، أو حذف كل الحقول إن كانت الطريقة لا تتطلب ذلك.',
         style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4),
       ),
       const SizedBox(height: 12),
 
-      // Active Fields Chips
-      if (_requiredFields.isEmpty)
+      // Active Fields List
+      if (_customFields.isEmpty)
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFFEF4444).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+            color: const Color(0xFF38BDF8).withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
           ),
           child: const Row(
             children: [
-              Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 16),
-              SizedBox(width: 6),
+              Icon(Icons.info_outline_rounded, color: Color(0xFF38BDF8), size: 18),
+              SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'لم تقم بإضافة أي حقول مطلوبة! يُنصح بإضافة حقل "رقم العملية" على الأقل ليتمكن الزبون من إثبات التحويل.',
-                  style: TextStyle(color: Color(0xFFFCA5A5), fontSize: 11),
+                  'لا توجد حقول إضافية مطلوبة (سيُطلب من الزبون فقط إدخال المبلغ وتأكيد الإيداع). يمكنك إضافة حقول من الأسفل عند الحاجة.',
+                  style: TextStyle(color: Color(0xFFBAE6FD), fontSize: 11.5),
                 ),
               ),
             ],
           ),
         )
       else
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _requiredFields.map((f) {
-            return Chip(
-              backgroundColor: const Color(0xFF0F172A),
-              side: BorderSide(color: const Color(0xFF0284C7).withValues(alpha: 0.45)),
-              label: Text(
-                f,
-                style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
+        Column(
+          children: _customFields.asMap().entries.map((entry) {
+            final idx = entry.key;
+            final field = entry.value;
+            final name = field['name']?.toString() ?? '';
+            final isReq = field['required'] == true;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: isReq ? const Color(0xFF0284C7).withValues(alpha: 0.4) : Colors.white12),
               ),
-              deleteIcon: const Icon(Icons.close_rounded, size: 16, color: Color(0xFFEF4444)),
-              onDeleted: () {
-                setState(() {
-                  _requiredFields.remove(f);
-                });
-              },
+              child: Row(
+                children: [
+                  Icon(
+                    (name.contains('عملية') || name.contains('إشعار') || name.contains('كود'))
+                        ? Icons.receipt_long_rounded
+                        : (name.contains('اسم') || name.contains('حساب'))
+                            ? Icons.person_rounded
+                            : Icons.edit_note_rounded,
+                    size: 18,
+                    color: isReq ? const Color(0xFF38BDF8) : Colors.white54,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        _customFields[idx]['required'] = !isReq;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: isReq
+                            ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                            : Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: isReq
+                              ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                              : Colors.white24,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isReq ? Icons.lock_rounded : Icons.check_circle_outline_rounded,
+                            size: 12,
+                            color: isReq ? const Color(0xFF34D399) : Colors.white60,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            isReq ? 'إجباري *' : 'اختياري',
+                            style: TextStyle(
+                              color: isReq ? const Color(0xFF34D399) : Colors.white70,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                    tooltip: 'حذف الحقل',
+                    onPressed: () {
+                      setState(() {
+                        _customFields.removeAt(idx);
+                      });
+                    },
+                  ),
+                ],
+              ),
             );
           }).toList(),
         ),
@@ -931,10 +1081,48 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               style: const TextStyle(color: Colors.white, fontSize: 13),
               decoration: _inputDecoration(
                 label: 'اسم حقل مخصص جديد',
-                hint: 'مثال: رقم الحساب المحول منه، اسم المستلم...',
+                hint: 'مثال: رقم الحساب المحول منه، اسم المستلم، كود البطاقة...',
                 icon: Icons.edit_note_rounded,
               ),
               onSubmitted: (_) => _addNewField(),
+            ),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            onTap: () => setState(() => _newFieldIsRequired = !_newFieldIsRequired),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              decoration: BoxDecoration(
+                color: _newFieldIsRequired
+                    ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                    : Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: _newFieldIsRequired
+                      ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                      : Colors.white12,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _newFieldIsRequired ? Icons.lock_rounded : Icons.lock_open_rounded,
+                    size: 16,
+                    color: _newFieldIsRequired ? const Color(0xFF34D399) : Colors.white60,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _newFieldIsRequired ? 'إجباري' : 'اختياري',
+                    style: TextStyle(
+                      color: _newFieldIsRequired ? const Color(0xFF34D399) : Colors.white60,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -964,11 +1152,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
         runSpacing: 6,
         children: [
           _presetChip('رقم العملية / إشعار التحويل'),
-          _presetChip('رقم الهاتف المحول منه'),
           _presetChip('اسم صاحب الحساب المحول منه'),
+          _presetChip('كود البطاقة / الكوبون'),
+          _presetChip('رقم الهاتف المحول منه'),
           _presetChip('معرف الحساب / الآيدي'),
           _presetChip('الرقم المرجعي (TxID / Hash)'),
-          _presetChip('اسم البنك أو الفرع'),
           _presetChip('ملاحظات إضافية للتحويل'),
         ],
       ),
@@ -976,13 +1164,13 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
   }
 
   Widget _presetChip(String label) {
-    final alreadyAdded = _requiredFields.contains(label);
+    final alreadyAdded = _customFields.any((f) => f['name'] == label);
     return InkWell(
       borderRadius: BorderRadius.circular(8),
       onTap: () {
         if (!alreadyAdded) {
           setState(() {
-            _requiredFields.add(label);
+            _customFields.add({'name': label, 'required': true});
           });
         }
       },
@@ -1024,9 +1212,9 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
 
   void _addNewField() {
     final text = _newFieldCtrl.text.trim();
-    if (text.isNotEmpty && !_requiredFields.contains(text)) {
+    if (text.isNotEmpty && !_customFields.any((f) => f['name'] == text)) {
       setState(() {
-        _requiredFields.add(text);
+        _customFields.add({'name': text, 'required': _newFieldIsRequired});
         _newFieldCtrl.clear();
       });
     }
@@ -1218,7 +1406,24 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                         style: const TextStyle(color: Color(0xFFFCD34D), fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                     ),
-                    if (_requiresReceiptImage) ...[
+                    if (_receiptImageMode == 'required') ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.camera_alt_rounded, color: Color(0xFF34D399), size: 12),
+                            SizedBox(width: 4),
+                            Text('إشعار إلزامي 📷', style: TextStyle(color: Color(0xFF34D399), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                      ),
+                    ] else if (_receiptImageMode == 'optional') ...[
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -1231,7 +1436,7 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                           children: [
                             Icon(Icons.camera_alt_rounded, color: Color(0xFF38BDF8), size: 12),
                             SizedBox(width: 4),
-                            Text('صورة إشعار إلزامية', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                            Text('إشعار اختياري 📷', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 10.5, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),

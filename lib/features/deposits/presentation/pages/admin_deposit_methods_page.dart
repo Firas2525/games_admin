@@ -763,46 +763,72 @@ class _AdminDepositMethodsPageState extends State<AdminDepositMethodsPage> {
                     style: TextStyle(color: Colors.grey.shade300, fontSize: 11),
                   ),
                 ),
-                if ((m['requiredFields'] is List) && (m['requiredFields'] as List).isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.45)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.playlist_add_check_rounded, size: 12, color: Color(0xFF38BDF8)),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${(m['requiredFields'] as List).length} حقول مطلوبة',
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8)),
+                Builder(
+                  builder: (_) {
+                    final customFields = (m['customFields'] is List && (m['customFields'] as List).isNotEmpty)
+                        ? (m['customFields'] as List)
+                        : (m['requiredFields'] is List ? (m['requiredFields'] as List) : const []);
+                    if (customFields.isEmpty) return const SizedBox.shrink();
+                    final reqCount = customFields.where((f) => (f is Map) ? (f['required'] == true) : true).length;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: const Color(0xFF0284C7).withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.playlist_add_check_rounded, size: 12, color: Color(0xFF38BDF8)),
+                          const SizedBox(width: 4),
+                          Text(
+                            reqCount == customFields.length
+                                ? '${customFields.length} حقول مطلوبة'
+                                : '${customFields.length} حقول ($reqCount إجباري)',
+                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF38BDF8)),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                Builder(
+                  builder: (_) {
+                    final allowImg = m['allowReceiptImage'] != false;
+                    final reqImg = m['requiresReceiptImage'] == true;
+                    if (!allowImg) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: Colors.white12),
                         ),
-                      ],
-                    ),
-                  ),
-                if (requiresReceiptImage)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF8B5CF6).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.5)),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.camera_alt_rounded, size: 11, color: Color(0xFFC4B5FD)),
-                        SizedBox(width: 4),
-                        Text(
-                          'إشعار إلزامي 📷',
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFFC4B5FD)),
-                        ),
-                      ],
-                    ),
-                  ),
+                        child: const Text('بدون صورة 🚫', style: TextStyle(fontSize: 10.5, color: Colors.white38)),
+                      );
+                    }
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                      decoration: BoxDecoration(
+                        color: reqImg ? const Color(0xFF8B5CF6).withValues(alpha: 0.2) : const Color(0xFF0284C7).withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: reqImg ? const Color(0xFF8B5CF6).withValues(alpha: 0.5) : const Color(0xFF0284C7).withValues(alpha: 0.4)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.camera_alt_rounded, size: 11, color: reqImg ? const Color(0xFFC4B5FD) : const Color(0xFF38BDF8)),
+                          const SizedBox(width: 4),
+                          Text(
+                            reqImg ? 'إشعار إلزامي 📷' : 'إشعار اختياري 📷',
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: reqImg ? const Color(0xFFC4B5FD) : const Color(0xFF38BDF8)),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
                 if (requiresVerification)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),

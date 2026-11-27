@@ -12,7 +12,8 @@ class RequiredFieldModel extends RequiredFieldEntity {
   factory RequiredFieldModel.fromJson(Map<String, dynamic> json) {
     return RequiredFieldModel(
       name: json['name'] as String? ?? json['key'] as String? ?? 'Player_ID',
-      label: json['label'] as String? ?? json['name'] as String? ?? 'ايدي اللاعب',
+      label:
+          json['label'] as String? ?? json['name'] as String? ?? 'ايدي اللاعب',
       type: json['type'] as String? ?? 'text',
       placeholder: json['placeholder'] as String? ?? '',
       required: json['required'] as bool? ?? true,
@@ -72,13 +73,18 @@ class ProductModel extends ProductEntity {
     String normalizedSource = rawSource;
     String normalizedSourceName = rawSourceName;
 
-    if (rawSource == 'sw_games' || rawSource == 'roya_usd' || rawSourceName.contains('SW') || rawSourceName.contains('دولار')) {
+    if (rawSource == 'sw_games' ||
+        rawSource == 'roya_usd' ||
+        rawSourceName.contains('SW') ||
+        rawSourceName.contains('دولار')) {
       normalizedSource = 'roya_usd';
       normalizedSourceName = 'رؤيا دولار';
     } else if (rawSource == 'roya_syp' || rawSourceName.contains('ليرة')) {
       normalizedSource = 'roya_syp';
       normalizedSourceName = 'رؤيا ليرة';
-    } else if (rawSource == 'brand1card' || rawSourceName.contains('براند') || rawSourceName.toLowerCase().contains('brand')) {
+    } else if (rawSource == 'brand1card' ||
+        rawSourceName.contains('براند') ||
+        rawSourceName.toLowerCase().contains('brand')) {
       normalizedSource = 'brand1card';
       normalizedSourceName = 'براند ون كارد';
     } else if (rawSource == 'custom' || rawSourceName.contains('خاص')) {
@@ -87,11 +93,13 @@ class ProductModel extends ProductEntity {
     }
 
     final rawDiscount = (json['discountPercent'] as num?)?.toDouble() ?? 0.0;
-    final rawPriceBefore = (json['priceBeforeDiscount'] as num?)?.toDouble() ??
+    final rawPriceBefore =
+        (json['priceBeforeDiscount'] as num?)?.toDouble() ??
         (json['calculatedPrice'] as num?)?.toDouble();
 
     final subId = json['subCategoryId'] is Map
-        ? (json['subCategoryId']['_id'] ?? json['subCategoryId']['id'])?.toString()
+        ? (json['subCategoryId']['_id'] ?? json['subCategoryId']['id'])
+              ?.toString()
         : json['subCategoryId']?.toString();
 
     return ProductModel(
@@ -103,10 +111,13 @@ class ProductModel extends ProductEntity {
       category: json['category'] as String? ?? 'عام',
       mainCategory: json['mainCategory'] as String? ?? 'games',
       subCategoryId: subId,
-      subCategoryName: json['subCategoryName'] as String? ?? json['category'] as String?,
+      subCategoryName:
+          json['subCategoryName'] as String? ?? json['category'] as String?,
       subCategoryImage: json['subCategoryImage'] as String?,
       originalPrice: (json['originalPrice'] as num?)?.toDouble() ?? 0.0,
-      sellingPrice: (json['sellingPrice'] as num?)?.toDouble() ?? (json['price'] as num?)?.toDouble(),
+      sellingPrice:
+          (json['sellingPrice'] as num?)?.toDouble() ??
+          (json['price'] as num?)?.toDouble(),
       discountPercent: rawDiscount,
       priceBeforeDiscount: rawPriceBefore,
       currency: json['currency'] as String? ?? '\$',
@@ -123,6 +134,69 @@ class ProductModel extends ProductEntity {
       exchangeUnitName: json['exchangeUnitName'] as String? ?? '',
       unitsPerDollar: (json['unitsPerDollar'] as num?)?.toDouble() ?? 1.0,
       requiredFields: fields,
+    );
+  }
+
+  ProductModel copyWith({
+    String? id,
+    String? externalId,
+    String? source,
+    String? sourceName,
+    String? name,
+    String? category,
+    String? mainCategory,
+    String? subCategoryId,
+    String? subCategoryName,
+    String? subCategoryImage,
+    double? originalPrice,
+    double? sellingPrice,
+    double? discountPercent,
+    double? priceBeforeDiscount,
+    String? currency,
+    String? image,
+    bool? isAvailable,
+    bool? isVisible,
+    String? providerName,
+    String? providerImage,
+    String? customName,
+    String? customImage,
+    bool? isNameOverridden,
+    bool? isImageOverridden,
+    bool? isExchange,
+    String? exchangeUnitName,
+    double? unitsPerDollar,
+    List<RequiredFieldModel>? requiredFields,
+  }) {
+    return ProductModel(
+      id: id ?? this.id,
+      externalId: externalId ?? this.externalId,
+      source: source ?? this.source,
+      sourceName: sourceName ?? this.sourceName,
+      name: name ?? this.name,
+      category: category ?? this.category,
+      mainCategory: mainCategory ?? this.mainCategory,
+      subCategoryId: subCategoryId ?? this.subCategoryId,
+      subCategoryName: subCategoryName ?? this.subCategoryName,
+      subCategoryImage: subCategoryImage ?? this.subCategoryImage,
+      originalPrice: originalPrice ?? this.originalPrice,
+      sellingPrice: sellingPrice ?? this.sellingPrice,
+      discountPercent: discountPercent ?? this.discountPercent,
+      priceBeforeDiscount: priceBeforeDiscount ?? this.priceBeforeDiscount,
+      currency: currency ?? this.currency,
+      image: image ?? this.image,
+      isAvailable: isAvailable ?? this.isAvailable,
+      isVisible: isVisible ?? this.isVisible,
+      providerName: providerName ?? this.providerName,
+      providerImage: providerImage ?? this.providerImage,
+      customName: customName ?? this.customName,
+      customImage: customImage ?? this.customImage,
+      isNameOverridden: isNameOverridden ?? this.isNameOverridden,
+      isImageOverridden: isImageOverridden ?? this.isImageOverridden,
+      isExchange: isExchange ?? this.isExchange,
+      exchangeUnitName: exchangeUnitName ?? this.exchangeUnitName,
+      unitsPerDollar: unitsPerDollar ?? this.unitsPerDollar,
+      requiredFields:
+          requiredFields ?? this.requiredFields.cast<RequiredFieldModel>(),
     );
   }
 

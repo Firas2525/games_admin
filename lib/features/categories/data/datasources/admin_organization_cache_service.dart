@@ -129,6 +129,7 @@ class AdminOrganizationCacheService {
       if (currentProds[i].id != newProds[i].id ||
           currentProds[i].subCategoryId != newProds[i].subCategoryId ||
           currentProds[i].isAvailable != newProds[i].isAvailable ||
+          currentProds[i].isVisible != newProds[i].isVisible ||
           currentProds[i].sellingPrice != newProds[i].sellingPrice) {
         return true;
       }

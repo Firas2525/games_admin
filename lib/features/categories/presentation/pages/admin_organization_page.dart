@@ -210,7 +210,7 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
           newProds: prodList,
         );
 
-        if (changed || _isLoading || !hasData) {
+        if (changed || _isLoading || !hasData || forceRefresh) {
           setState(() {
             _currentSubCategories = subList;
             _currentProducts = prodList;
@@ -289,6 +289,202 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
     }
   }
 
+  List<ProductModel> get _filteredProducts {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return _currentProducts;
+    return _currentProducts.where((p) {
+      return p.name.toLowerCase().contains(query) ||
+          p.category.toLowerCase().contains(query);
+    }).toList();
+  }
+
+  // Toggle single product status (active/inactive)
+  Future<void> _toggleProductStatus(ProductModel p) async {
+    HapticFeedback.lightImpact();
+    final bool currentStatus = p.isVisible && p.isAvailable;
+    final bool targetStatus = !currentStatus;
+
+    // Optimistic UI update
+    final idx = _currentProducts.indexWhere((item) => item.id == p.id);
+    if (idx != -1) {
+      setState(() {
+        _currentProducts[idx] = p.copyWith(
+          isVisible: targetStatus,
+          isAvailable: targetStatus,
+        );
+      });
+    }
+
+    try {
+      final dio = sl<ApiClient>().dio;
+      final res = await dio.patch('/products/${p.id}/toggle-visibility');
+
+      if (res.data != null && res.data['data'] != null) {
+        final updatedJson = res.data['data'] as Map<String, dynamic>;
+        final updatedModel = ProductModel.fromJson(updatedJson);
+        final currentIdx = _currentProducts.indexWhere((item) => item.id == p.id);
+        if (currentIdx != -1 && mounted) {
+          setState(() {
+            _currentProducts[currentIdx] = updatedModel;
+          });
+        }
+      }
+
+      await _cacheService.invalidateAll();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(
+                  targetStatus ? Icons.check_circle_rounded : Icons.visibility_off_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    targetStatus
+                        ? 'تم تفعيل "${p.name}" بنجاح في المتجر'
+                        : 'تم إيقاف تفعيل "${p.name}" بنجاح وإخفاؤه',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: targetStatus ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      // Revert optimistic update
+      if (idx != -1 && mounted) {
+        setState(() {
+          _currentProducts[idx] = p;
+        });
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('فشل تغيير حالة المنتج: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
+  }
+
+  // Bulk toggle status (activate or deactivate all selected)
+  Future<void> _bulkToggleVisibility(bool targetStatus) async {
+    if (_selectedProductIds.isEmpty) return;
+    HapticFeedback.mediumImpact();
+
+    final targetIds = _selectedProductIds.toList();
+    final count = targetIds.length;
+
+    // Optimistic update
+    setState(() {
+      for (int i = 0; i < _currentProducts.length; i++) {
+        if (targetIds.contains(_currentProducts[i].id)) {
+          _currentProducts[i] = _currentProducts[i].copyWith(
+            isVisible: targetStatus,
+            isAvailable: targetStatus,
+          );
+        }
+      }
+      _selectedProductIds.clear();
+    });
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+            ),
+            const SizedBox(width: 10),
+            Text('جاري ${targetStatus ? 'تفعيل' : 'إيقاف'} $count منتج...'),
+          ],
+        ),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
+    try {
+      final dio = sl<ApiClient>().dio;
+      await dio.patch('/products/bulk-visibility', data: {
+        'productIds': targetIds,
+        'isVisible': targetStatus,
+      });
+
+      await _cacheService.invalidateAll();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(
+                  targetStatus ? Icons.check_circle_rounded : Icons.visibility_off_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  targetStatus
+                      ? 'تم تفعيل $count منتج بنجاح في المتجر'
+                      : 'تم إيقاف تفعيل $count منتج وإخفاؤها بنجاح',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+              ],
+            ),
+            backgroundColor: targetStatus ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+            duration: const Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('فشل تعديل حالة المنتجات المحددة: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        final parentSub = _breadcrumbs.isNotEmpty ? _breadcrumbs.last : null;
+        if (_currentMainCategory != null) {
+          _loadFolderContents(
+            mainCategoryKey: _currentMainCategory!.key,
+            parentSubCategoryId: parentSub?.id,
+            forceRefresh: true,
+          );
+        }
+      }
+    }
+  }
+
+  void _toggleSelectAll(List<ProductModel> prods) {
+    HapticFeedback.selectionClick();
+    final allIds = prods.map((e) => e.id).toSet();
+    setState(() {
+      if (_selectedProductIds.containsAll(allIds)) {
+        _selectedProductIds.clear();
+      } else {
+        _selectedProductIds.addAll(allIds);
+      }
+    });
+  }
+
   // Long press selection handler
   void _onProductLongPress(ProductModel p) {
     HapticFeedback.mediumImpact();
@@ -312,7 +508,7 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
         }
       });
     } else {
-      _showEditProductDetailsDialog(p);
+      _toggleProductStatus(p);
     }
   }
 
@@ -322,6 +518,7 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
     String previewImageUrl = product.image;
     bool isSaving = false;
     bool isUploadingImage = false;
+    bool isProductEnabled = product.isVisible && product.isAvailable;
 
     Future<void> pickAndUploadImage(void Function(void Function()) setDlgState) async {
       try {
@@ -468,6 +665,62 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
                         isUploadingImage ? 'جاري رفع الصورة...' : 'رفع صورة من المعرض 🖼️',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  // Status toggle card
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isProductEnabled
+                          ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                          : const Color(0xFFEF4444).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isProductEnabled
+                            ? const Color(0xFF10B981).withValues(alpha: 0.3)
+                            : const Color(0xFFEF4444).withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          isProductEnabled ? Icons.check_circle_rounded : Icons.visibility_off_rounded,
+                          color: isProductEnabled ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                          size: 22,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isProductEnabled ? 'حالة المنتج: مفعل في المتجر' : 'حالة المنتج: غير مفعل (مخفي)',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: isProductEnabled ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                                ),
+                              ),
+                              Text(
+                                isProductEnabled ? 'يظهر للعملاء ومتاح للشراء' : 'مخفي عن جميع العملاء في المتجر',
+                                style: const TextStyle(fontSize: 10.5, color: Colors.white54),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: isProductEnabled,
+                          activeColor: const Color(0xFF10B981),
+                          inactiveTrackColor: Colors.red.withValues(alpha: 0.3),
+                          onChanged: isSaving
+                              ? null
+                              : (val) async {
+                                  setDlgState(() => isProductEnabled = val);
+                                  await _toggleProductStatus(product);
+                                },
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -1308,7 +1561,22 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
           actions: [
             if (_isSelectionActive) ...[
               IconButton(
-                icon: const Icon(Icons.drive_file_move_rounded, color: Color(0xFF10B981), size: 24),
+                icon: const Icon(Icons.select_all_rounded, color: Color(0xFF38BDF8), size: 22),
+                tooltip: 'تحديد / إلغاء تحديد الكل',
+                onPressed: () => _toggleSelectAll(_filteredProducts),
+              ),
+              IconButton(
+                icon: const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 22),
+                tooltip: 'تفعيل المحددة',
+                onPressed: () => _bulkToggleVisibility(true),
+              ),
+              IconButton(
+                icon: const Icon(Icons.visibility_off_rounded, color: Color(0xFFEF4444), size: 22),
+                tooltip: 'إيقاف تفعيل المحددة',
+                onPressed: () => _bulkToggleVisibility(false),
+              ),
+              IconButton(
+                icon: const Icon(Icons.drive_file_move_rounded, color: Color(0xFFF59E0B), size: 22),
                 tooltip: 'نقل العناصر المحددة',
                 onPressed: _startTransferMode,
               ),
@@ -1338,7 +1606,9 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
             ],
           ],
         ),
-        bottomNavigationBar: _isMoveMode ? _buildTransferBottomBar(currentTargetName) : null,
+        bottomNavigationBar: _isMoveMode
+            ? _buildTransferBottomBar(currentTargetName)
+            : (_isSelectionActive ? _buildSelectionBottomBar() : null),
         body: Column(
           children: [
             // Breadcrumbs bar
@@ -1799,6 +2069,7 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
                   final p = filteredProds[index];
                   final isSelected = _selectedProductIds.contains(p.id);
                   final isStaged = _stagedProductIds.contains(p.id);
+                  final isEnabled = p.isVisible && p.isAvailable;
 
                   return InkWell(
                     onTap: () => _onProductTap(p),
@@ -1810,13 +2081,21 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
                       decoration: BoxDecoration(
                         color: isSelected
                             ? const Color(0xFF0284C7).withValues(alpha: 0.25)
-                            : (isStaged ? const Color(0xFFF59E0B).withValues(alpha: 0.2) : const Color(0xFF101B2E)),
+                            : (isStaged
+                                ? const Color(0xFFF59E0B).withValues(alpha: 0.2)
+                                : (!isEnabled
+                                    ? const Color(0xFF2A1215).withValues(alpha: 0.7)
+                                    : const Color(0xFF101B2E))),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: isSelected
                               ? const Color(0xFF38BDF8)
-                              : (isStaged ? const Color(0xFFF59E0B) : Colors.white.withValues(alpha: 0.08)),
-                          width: isSelected || isStaged ? 2 : 1,
+                              : (isStaged
+                                  ? const Color(0xFFF59E0B)
+                                  : (!isEnabled
+                                      ? const Color(0xFFEF4444).withValues(alpha: 0.5)
+                                      : Colors.white.withValues(alpha: 0.08))),
+                          width: isSelected || isStaged ? 2 : (isEnabled ? 1 : 1.5),
                         ),
                       ),
                       child: Stack(
@@ -1825,13 +2104,16 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: AdminProductArtworkWidget(
-                                    imageUrl: p.image,
-                                    title: p.name,
-                                    category: p.category,
-                                    mainCategory: p.mainCategory,
+                                child: Opacity(
+                                  opacity: isEnabled ? 1.0 : 0.45,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: AdminProductArtworkWidget(
+                                      imageUrl: p.image,
+                                      title: p.name,
+                                      category: p.category,
+                                      mainCategory: p.mainCategory,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1841,15 +2123,75 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
                                 maxLines: 2,
                                 textAlign: TextAlign.center,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold),
+                                style: TextStyle(
+                                  color: isEnabled ? Colors.white : Colors.white60,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  decoration: isEnabled ? null : TextDecoration.lineThrough,
+                                  decorationColor: const Color(0xFFEF4444),
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '${(p.sellingPrice ?? p.originalPrice).toStringAsFixed(2)} ${p.currency}',
-                                style: const TextStyle(color: Color(0xFF10B981), fontSize: 11, fontWeight: FontWeight.w900),
+                                style: TextStyle(
+                                  color: isEnabled ? const Color(0xFF10B981) : Colors.white38,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ],
                           ),
+
+                          // Status indicator / quick toggle chip
+                          Positioned(
+                            top: 2,
+                            right: (isSelected || isStaged) ? 26 : 2,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => _toggleProductStatus(p),
+                                borderRadius: BorderRadius.circular(6),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
+                                  decoration: BoxDecoration(
+                                    color: isEnabled
+                                        ? const Color(0xFF10B981).withValues(alpha: 0.9)
+                                        : const Color(0xFFEF4444).withValues(alpha: 0.9),
+                                    borderRadius: BorderRadius.circular(6),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: (isEnabled ? const Color(0xFF10B981) : const Color(0xFFEF4444))
+                                            .withValues(alpha: 0.35),
+                                        blurRadius: 4,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        isEnabled ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                                        size: 10,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        isEnabled ? 'مفعل' : 'معطل',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Selection indicator
                           if (isSelected)
                             const Positioned(
                               top: 2,
@@ -1870,23 +2212,32 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
                                 child: Icon(Icons.cut_rounded, size: 13, color: Colors.black),
                               ),
                             ),
+
+                          // Edit Icon (Top-Left)
                           Positioned(
                             top: 2,
                             left: 2,
-                            child: Container(
-                              padding: const EdgeInsets.all(3.5),
-                              decoration: BoxDecoration(
-                                color: (p.isNameOverridden || p.isImageOverridden)
-                                    ? Colors.amber.withValues(alpha: 0.9)
-                                    : Colors.black45,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.edit_rounded,
-                                size: 11,
-                                color: (p.isNameOverridden || p.isImageOverridden)
-                                    ? Colors.black
-                                    : Colors.white70,
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => _showEditProductDetailsDialog(p),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: (p.isNameOverridden || p.isImageOverridden)
+                                        ? Colors.amber.withValues(alpha: 0.9)
+                                        : Colors.black54,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.edit_rounded,
+                                    size: 11,
+                                    color: (p.isNameOverridden || p.isImageOverridden)
+                                        ? Colors.black
+                                        : Colors.white70,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -2483,6 +2834,102 @@ class _AdminOrganizationPageState extends State<AdminOrganizationPage> {
               icon: const Icon(Icons.cancel_outlined, color: Colors.redAccent, size: 26),
               tooltip: 'إلغاء النقل',
               onPressed: _cancelTransferMode,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Bottom action bar when one or more products are selected
+  Widget _buildSelectionBottomBar() {
+    final count = _selectedProductIds.length;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F1E36),
+        border: Border(top: BorderSide(color: const Color(0xFF38BDF8).withValues(alpha: 0.4), width: 1.5)),
+        boxShadow: const [
+          BoxShadow(color: Colors.black54, blurRadius: 16, offset: Offset(0, -4)),
+        ],
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            // Selected count badge
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'المحددة: $count',
+                style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+            ),
+            const SizedBox(width: 8),
+
+            // Bulk Activate
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => _bulkToggleVisibility(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  elevation: 0,
+                ),
+                icon: const Icon(Icons.check_circle_rounded, size: 16),
+                label: const Text('تفعيل', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+              ),
+            ),
+            const SizedBox(width: 8),
+
+            // Bulk Deactivate
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => _bulkToggleVisibility(false),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEF4444),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  elevation: 0,
+                ),
+                icon: const Icon(Icons.visibility_off_rounded, size: 16),
+                label: const Text('إيقاف', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+              ),
+            ),
+            const SizedBox(width: 8),
+
+            // Move Button
+            ElevatedButton(
+              onPressed: _startTransferMode,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFF59E0B),
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                elevation: 0,
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.drive_file_move_rounded, size: 16, color: Colors.black),
+                  SizedBox(width: 4),
+                  Text('نقل', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+
+            // Clear Selection
+            IconButton(
+              icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 22),
+              tooltip: 'إلغاء التحديد',
+              onPressed: () => setState(() => _selectedProductIds.clear()),
             ),
           ],
         ),

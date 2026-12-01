@@ -203,6 +203,7 @@ class _AdminAddCustomProductDialogState extends State<AdminAddCustomProductDialo
         'currency': _selectedCurrency,
         'originalPrice': cost,
         'price': price,
+        'sellingPrice': price,
         'image': _imageUrlController.text.trim(),
         'description': _descriptionController.text.trim(),
         'requiredFields': fields,

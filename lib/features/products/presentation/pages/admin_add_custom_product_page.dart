@@ -1062,11 +1062,13 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
               setState(() {
                 _isExchange = !_isExchange;
                 if (_isExchange) {
-                  final upd = double.tryParse(_unitsPerDollarController.text.trim()) ?? 1000.0;
+                  final upd = double.tryParse(_normalizeNumericInput(_unitsPerDollarController.text)) ?? 1000.0;
                   if (upd > 0) {
                     final p = (1.0 / upd).toStringAsFixed(6);
                     _priceController.text = p;
-                    _originalPriceController.text = p;
+                    if (_originalPriceController.text.trim().isEmpty) {
+                      _originalPriceController.text = p;
+                    }
                   }
                 }
               });
@@ -1088,11 +1090,13 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
                       setState(() {
                         _isExchange = val ?? false;
                         if (_isExchange) {
-                          final upd = double.tryParse(_unitsPerDollarController.text.trim()) ?? 1000.0;
+                          final upd = double.tryParse(_normalizeNumericInput(_unitsPerDollarController.text)) ?? 1000.0;
                           if (upd > 0) {
                             final p = (1.0 / upd).toStringAsFixed(6);
                             _priceController.text = p;
-                            _originalPriceController.text = p;
+                            if (_originalPriceController.text.trim().isEmpty) {
+                              _originalPriceController.text = p;
+                            }
                           }
                         }
                       });
@@ -1171,11 +1175,13 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
                       setState(() {
                         _isExchange = val;
                         if (_isExchange) {
-                          final upd = double.tryParse(_unitsPerDollarController.text.trim()) ?? 1000.0;
+                          final upd = double.tryParse(_normalizeNumericInput(_unitsPerDollarController.text)) ?? 1000.0;
                           if (upd > 0) {
                             final p = (1.0 / upd).toStringAsFixed(6);
                             _priceController.text = p;
-                            _originalPriceController.text = p;
+                            if (_originalPriceController.text.trim().isEmpty) {
+                              _originalPriceController.text = p;
+                            }
                           }
                         }
                       });
@@ -1251,11 +1257,13 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
                         ),
                         onChanged: (v) {
                           setState(() {
-                            final upd = double.tryParse(v.trim()) ?? 0.0;
+                            final upd = double.tryParse(_normalizeNumericInput(v)) ?? 0.0;
                             if (upd > 0) {
                               final p = (1.0 / upd).toStringAsFixed(6);
                               _priceController.text = p;
-                              _originalPriceController.text = p;
+                              if (_originalPriceController.text.trim().isEmpty) {
+                                _originalPriceController.text = p;
+                              }
                             }
                           });
                         },

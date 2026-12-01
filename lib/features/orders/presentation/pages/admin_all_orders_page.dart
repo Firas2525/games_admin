@@ -47,7 +47,8 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
 
   // Filters
   String _dateFilter = 'today'; // 'today', 'yesterday', 'this_week', 'this_month', 'all', 'custom'
-  DateTime? _customSelectedDate;
+  DateTime? _customStartDate;
+  DateTime? _customEndDate;
   String _statusFilter = 'all'; // 'all', 'pending', 'processing', 'completed', 'failed'
   String _sourceFilter = 'all';
   final TextEditingController _searchController = TextEditingController();
@@ -99,9 +100,12 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
     super.dispose();
   }
 
-  String _formatYmd(DateTime dt) {
-    final g = dt.toUtc().add(const Duration(hours: 3));
-    return '${g.year}-${g.month.toString().padLeft(2, '0')}-${g.day.toString().padLeft(2, '0')}';
+  String _formatCalendarYmd(DateTime dt) {
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  }
+
+  String _formatShortMd(DateTime dt) {
+    return '${dt.month.toString().padLeft(2, '0')}/${dt.day.toString().padLeft(2, '0')}';
   }
 
   String _formatDateTime(dynamic raw) {
@@ -126,7 +130,13 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
       case 'this_month':
         return 'هذا الشهر';
       case 'custom':
-        return _customSelectedDate != null ? _formatYmd(_customSelectedDate!) : 'تاريخ مخصص';
+        if (_customStartDate != null && _customEndDate != null) {
+          final s = _formatCalendarYmd(_customStartDate!);
+          final e = _formatCalendarYmd(_customEndDate!);
+          if (s == e) return s;
+          return '${_formatShortMd(_customStartDate!)} - ${_formatShortMd(_customEndDate!)}';
+        }
+        return 'فترة مخصصة';
       case 'all':
       default:
         return 'كافة الأيام';
@@ -135,8 +145,10 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
 
   String _getCacheKey() {
     final search = _searchController.text.trim().toLowerCase();
-    final customDate = _customSelectedDate != null ? _formatYmd(_customSelectedDate!) : '';
-    return '${widget.initialUserId ?? ''}|$_dateFilter|$customDate|$_statusFilter|$_sourceFilter|$search';
+    final customRange = (_customStartDate != null && _customEndDate != null)
+        ? '${_formatCalendarYmd(_customStartDate!)}_${_formatCalendarYmd(_customEndDate!)}'
+        : '';
+    return '${widget.initialUserId ?? ''}|$_dateFilter|$customRange|$_statusFilter|$_sourceFilter|$search';
   }
 
   Future<void> _fetchOrders({bool resetPage = true, bool forceNetwork = false}) async {
@@ -185,8 +197,10 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
         queryParams['source'] = _sourceFilter;
       }
 
-      if (_dateFilter == 'custom' && _customSelectedDate != null) {
-        queryParams['date'] = _formatYmd(_customSelectedDate!);
+      if (_dateFilter == 'custom' && _customStartDate != null && _customEndDate != null) {
+        queryParams['date'] = 'custom';
+        queryParams['startDate'] = _formatCalendarYmd(_customStartDate!);
+        queryParams['endDate'] = _formatCalendarYmd(_customEndDate!);
       } else if (_dateFilter != 'all') {
         queryParams['date'] = _dateFilter;
       }
@@ -575,14 +589,21 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
                   ListTile(
                     leading: const Icon(Icons.edit_calendar_rounded, color: Color(0xFF38BDF8)),
                     title: Text(
-                      _customSelectedDate != null
-                          ? 'تاريخ مخصص: ${_formatYmd(_customSelectedDate!)}'
-                          : 'اختيار تاريخ مخصص من التقويم...',
-                      style: const TextStyle(color: Colors.white, fontSize: 13.5),
+                      (_customStartDate != null && _customEndDate != null)
+                          ? 'فترة مخصصة: من ${_formatCalendarYmd(_customStartDate!)} إلى ${_formatCalendarYmd(_customEndDate!)}'
+                          : 'فترة مخصصة (من تاريخ إلى تاريخ)...',
+                      style: TextStyle(
+                        color: _dateFilter == 'custom' ? const Color(0xFF38BDF8) : Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: _dateFilter == 'custom' ? FontWeight.bold : FontWeight.normal,
+                      ),
                     ),
+                    trailing: _dateFilter == 'custom'
+                        ? const Icon(Icons.check_rounded, color: Color(0xFF38BDF8), size: 18)
+                        : const Icon(Icons.chevron_left_rounded, color: Colors.white38, size: 18),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _pickCustomDate();
+                      _pickCustomDateRange();
                     },
                   ),
                 ],
@@ -612,7 +633,8 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
         if (_dateFilter != key) {
           setState(() {
             _dateFilter = key;
-            _customSelectedDate = null;
+            _customStartDate = null;
+            _customEndDate = null;
           });
           _fetchOrders();
         }
@@ -620,13 +642,19 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
     );
   }
 
-  Future<void> _pickCustomDate() async {
+  Future<DateTime?> _showDarkDatePicker(DateTime initialDate, {DateTime? firstDate, DateTime? lastDate}) {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final safeLast = lastDate ?? now;
+    final safeFirst = firstDate ?? DateTime(2023);
+    DateTime safeInitial = initialDate;
+    if (safeInitial.isBefore(safeFirst)) safeInitial = safeFirst;
+    if (safeInitial.isAfter(safeLast)) safeInitial = safeLast;
+
+    return showDatePicker(
       context: context,
-      initialDate: _customSelectedDate ?? now,
-      firstDate: DateTime(2023),
-      lastDate: now,
+      initialDate: safeInitial,
+      firstDate: safeFirst,
+      lastDate: safeLast,
       builder: (context, child) {
         return Directionality(
           textDirection: TextDirection.rtl,
@@ -645,14 +673,155 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
         );
       },
     );
+  }
 
-    if (picked != null) {
+  Future<void> _pickCustomDateRange() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime tempStart = _customStartDate ?? today;
+    DateTime tempEnd = _customEndDate ?? today;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) {
+        return StatefulBuilder(
+          builder: (context, setDlgState) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                backgroundColor: const Color(0xFF0F172A),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: const Color(0xFF0284C7).withValues(alpha: 0.4)),
+                ),
+                title: const Row(
+                  children: [
+                    Icon(Icons.date_range_rounded, color: Color(0xFF38BDF8), size: 22),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'تحديد فترة مخصصة',
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'اختر تاريخ البداية وتاريخ النهاية لعرض الطلبات ضمن هذه الفترة (أو نفس اليوم ليوم واحد):',
+                      style: TextStyle(color: Colors.white60, fontSize: 12),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildDatePickerFieldCard(
+                      label: 'من تاريخ (البداية)',
+                      dateText: _formatCalendarYmd(tempStart),
+                      icon: Icons.calendar_today_rounded,
+                      onTap: () async {
+                        final picked = await _showDarkDatePicker(tempStart, lastDate: today);
+                        if (picked != null) {
+                          setDlgState(() {
+                            tempStart = DateTime(picked.year, picked.month, picked.day);
+                            if (tempEnd.isBefore(tempStart)) {
+                              tempEnd = tempStart;
+                            }
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _buildDatePickerFieldCard(
+                      label: 'إلى تاريخ (النهاية)',
+                      dateText: _formatCalendarYmd(tempEnd),
+                      icon: Icons.event_available_rounded,
+                      onTap: () async {
+                        final picked = await _showDarkDatePicker(tempEnd, firstDate: tempStart, lastDate: today);
+                        if (picked != null) {
+                          setDlgState(() {
+                            tempEnd = DateTime(picked.year, picked.month, picked.day);
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dlgCtx, false),
+                    child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0284C7),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.check_rounded, size: 17),
+                    label: const Text('تطبيق الفلتر', style: TextStyle(fontWeight: FontWeight.bold)),
+                    onPressed: () => Navigator.pop(dlgCtx, true),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed == true) {
       setState(() {
         _dateFilter = 'custom';
-        _customSelectedDate = picked;
+        _customStartDate = tempStart;
+        _customEndDate = tempEnd;
       });
       _fetchOrders();
     }
+  }
+
+  Widget _buildDatePickerFieldCard({
+    required String label,
+    required String dateText,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: const Color(0xFF38BDF8), size: 19),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                  const SizedBox(height: 2),
+                  Text(
+                    dateText,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.edit_calendar_rounded, color: Colors.white54, size: 18),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showFinancialSummaryModal() {
@@ -1793,7 +1962,8 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
                     _dateFilter = 'all';
                     _statusFilter = 'all';
                     _sourceFilter = 'all';
-                    _customSelectedDate = null;
+                    _customStartDate = null;
+                    _customEndDate = null;
                     _searchController.clear();
                   });
                   _fetchOrders();

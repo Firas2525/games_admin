@@ -14,7 +14,9 @@ class _AdminProfitReportsPageState extends State<AdminProfitReportsPage> {
   bool _isLoading = true;
   String? _errorMessage;
 
-  String _selectedPeriod = 'monthly'; // 'weekly', 'monthly', 'yearly', 'all'
+  String _selectedPeriod = 'monthly'; // 'weekly', 'monthly', 'yearly', 'all', 'custom'
+  DateTime? _customStartDate;
+  DateTime? _customEndDate;
   String _selectedCurrency = 'USD'; // 'USD' or 'SYP'
 
   Map<String, dynamic>? _summary;
@@ -34,7 +36,12 @@ class _AdminProfitReportsPageState extends State<AdminProfitReportsPage> {
     {'key': 'monthly', 'label': 'شهري (30 يوم)', 'icon': '📊'},
     {'key': 'yearly', 'label': 'سنوي (هذا العام)', 'icon': '📈'},
     {'key': 'all', 'label': 'شامل (الكل)', 'icon': '🌐'},
+    {'key': 'custom', 'label': 'مخصص (من - إلى)', 'icon': '📅'},
   ];
+
+  String _formatCalendarYmd(DateTime dt) {
+    return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+  }
 
   @override
   void initState() {
@@ -50,9 +57,15 @@ class _AdminProfitReportsPageState extends State<AdminProfitReportsPage> {
     });
 
     try {
+      final queryParams = <String, dynamic>{'period': _selectedPeriod};
+      if (_selectedPeriod == 'custom' && _customStartDate != null && _customEndDate != null) {
+        queryParams['startDate'] = _formatCalendarYmd(_customStartDate!);
+        queryParams['endDate'] = _formatCalendarYmd(_customEndDate!);
+      }
+
       final res = await sl<ApiClient>().get(
         '/orders/admin/profit-reports',
-        queryParameters: {'period': _selectedPeriod},
+        queryParameters: queryParams,
       );
 
       if (res.data != null && res.data['data'] != null && mounted) {
@@ -258,61 +271,297 @@ class _AdminProfitReportsPageState extends State<AdminProfitReportsPage> {
   }
 
   // 1. Period Selector
-  Widget _buildPeriodSelector() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: _periodOptions.map((opt) {
-          final isSelected = _selectedPeriod == opt['key'];
-          return Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: InkWell(
-              onTap: () {
-                if (_selectedPeriod != opt['key']) {
-                  setState(() => _selectedPeriod = opt['key']!);
-                  _fetchReports();
-                }
-              },
-              borderRadius: BorderRadius.circular(24),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF0284C7) : const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: isSelected ? const Color(0xFF38BDF8) : const Color(0xFF1E293B),
-                    width: 1.2,
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.35),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ]
-                      : null,
+  Future<DateTime?> _showDarkDatePicker(DateTime initialDate, {DateTime? firstDate, DateTime? lastDate}) {
+    final now = DateTime.now();
+    final safeLast = lastDate ?? now;
+    final safeFirst = firstDate ?? DateTime(2023);
+    DateTime safeInitial = initialDate;
+    if (safeInitial.isBefore(safeFirst)) safeInitial = safeFirst;
+    if (safeInitial.isAfter(safeLast)) safeInitial = safeLast;
+
+    return showDatePicker(
+      context: context,
+      initialDate: safeInitial,
+      firstDate: safeFirst,
+      lastDate: safeLast,
+      builder: (context, child) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              colorScheme: const ColorScheme.dark(
+                primary: Color(0xFF0284C7),
+                onPrimary: Colors.white,
+                surface: Color(0xFF0F172A),
+                onSurface: Colors.white,
+              ),
+              dialogBackgroundColor: const Color(0xFF0F172A),
+            ),
+            child: child!,
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickCustomDateRange() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    DateTime tempStart = _customStartDate ?? today;
+    DateTime tempEnd = _customEndDate ?? today;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) {
+        return StatefulBuilder(
+          builder: (context, setDlgState) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                backgroundColor: const Color(0xFF0F172A),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: const Color(0xFF0284C7).withValues(alpha: 0.4)),
                 ),
-                child: Row(
+                title: const Row(
                   children: [
-                    Text(opt['icon']!, style: const TextStyle(fontSize: 13)),
-                    const SizedBox(width: 6),
-                    Text(
-                      opt['label']!,
-                      style: TextStyle(
-                        color: isSelected ? Colors.white : Colors.white70,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        fontSize: 12.5,
+                    Icon(Icons.date_range_rounded, color: Color(0xFF38BDF8), size: 22),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'تقرير الأرباح لفترة مخصصة',
+                        style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
                 ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'اختر تاريخ البداية وتاريخ النهاية لحساب الأرباح والمبيعات بدقة (أو نفس اليوم ليوم واحد):',
+                      style: TextStyle(color: Colors.white60, fontSize: 12),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildReportDatePickerCard(
+                      label: 'من تاريخ (البداية)',
+                      dateText: _formatCalendarYmd(tempStart),
+                      icon: Icons.calendar_today_rounded,
+                      onTap: () async {
+                        final picked = await _showDarkDatePicker(tempStart, lastDate: today);
+                        if (picked != null) {
+                          setDlgState(() {
+                            tempStart = DateTime(picked.year, picked.month, picked.day);
+                            if (tempEnd.isBefore(tempStart)) {
+                              tempEnd = tempStart;
+                            }
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _buildReportDatePickerCard(
+                      label: 'إلى تاريخ (النهاية)',
+                      dateText: _formatCalendarYmd(tempEnd),
+                      icon: Icons.event_available_rounded,
+                      onTap: () async {
+                        final picked = await _showDarkDatePicker(tempEnd, firstDate: tempStart, lastDate: today);
+                        if (picked != null) {
+                          setDlgState(() {
+                            tempEnd = DateTime(picked.year, picked.month, picked.day);
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dlgCtx, false),
+                    child: const Text('إلغاء', style: TextStyle(color: Colors.white54)),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF0284C7),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.check_rounded, size: 17),
+                    label: const Text('عرض التقرير', style: TextStyle(fontWeight: FontWeight.bold)),
+                    onPressed: () => Navigator.pop(dlgCtx, true),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      setState(() {
+        _selectedPeriod = 'custom';
+        _customStartDate = tempStart;
+        _customEndDate = tempEnd;
+      });
+      _fetchReports();
+    }
+  }
+
+  Widget _buildReportDatePickerCard({
+    required String label,
+    required String dateText,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: const Color(0xFF38BDF8), size: 19),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                  const SizedBox(height: 2),
+                  Text(
+                    dateText,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
             ),
-          );
-        }).toList(),
+            const Icon(Icons.edit_calendar_rounded, color: Colors.white54, size: 18),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _buildPeriodSelector() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _periodOptions.map((opt) {
+              final key = opt['key']!;
+              final isSelected = _selectedPeriod == key;
+              return Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: InkWell(
+                  onTap: () {
+                    if (key == 'custom') {
+                      _pickCustomDateRange();
+                    } else if (_selectedPeriod != key) {
+                      setState(() {
+                        _selectedPeriod = key;
+                        _customStartDate = null;
+                        _customEndDate = null;
+                      });
+                      _fetchReports();
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(24),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFF0284C7) : const Color(0xFF0F172A),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: isSelected ? const Color(0xFF38BDF8) : const Color(0xFF1E293B),
+                        width: 1.2,
+                      ),
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFF0284C7).withValues(alpha: 0.35),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(opt['icon']!, style: const TextStyle(fontSize: 13)),
+                        const SizedBox(width: 6),
+                        Text(
+                          opt['label']!,
+                          style: TextStyle(
+                            color: isSelected ? Colors.white : Colors.white70,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        if (_selectedPeriod == 'custom' && _customStartDate != null && _customEndDate != null) ...[
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: _pickCustomDateRange,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.date_range_rounded, color: Color(0xFF38BDF8), size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'الفترة المخصصة: من ${_formatCalendarYmd(_customStartDate!)} إلى ${_formatCalendarYmd(_customEndDate!)}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Text(
+                    'تعديل',
+                    style: TextStyle(
+                      color: Color(0xFF38BDF8),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.edit_calendar_rounded, color: Color(0xFF38BDF8), size: 15),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

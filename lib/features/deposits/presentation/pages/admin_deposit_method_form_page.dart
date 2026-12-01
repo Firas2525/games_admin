@@ -11,10 +11,12 @@ class AdminDepositMethodFormPage extends StatefulWidget {
   const AdminDepositMethodFormPage({super.key, this.existingMethod});
 
   @override
-  State<AdminDepositMethodFormPage> createState() => _AdminDepositMethodFormPageState();
+  State<AdminDepositMethodFormPage> createState() =>
+      _AdminDepositMethodFormPageState();
 }
 
-class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage> {
+class _AdminDepositMethodFormPageState
+    extends State<AdminDepositMethodFormPage> {
   final _formKey = GlobalKey<FormState>();
 
   late TextEditingController _titleController;
@@ -42,13 +44,48 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
   bool get isEdit => widget.existingMethod != null;
 
   final List<Map<String, dynamic>> _iconOptions = const [
-    {'key': 'sham', 'label': 'شام كاش', 'icon': Icons.account_balance_rounded, 'color': Color(0xFF0D9488)},
-    {'key': 'syriatel', 'label': 'سيريتل كاش', 'icon': Icons.bolt_rounded, 'color': Color(0xFFEF4444)},
-    {'key': 'binance', 'label': 'بينانس Pay', 'icon': Icons.currency_bitcoin_rounded, 'color': Color(0xFFF59E0B)},
-    {'key': 'usdt', 'label': 'USDT كريبتو', 'icon': Icons.stream_rounded, 'color': Color(0xFF10B981)},
-    {'key': 'haram', 'label': 'شركة الهرم', 'icon': Icons.store_rounded, 'color': Color(0xFF8B5CF6)},
-    {'key': 'bank', 'label': 'حساب بنكي', 'icon': Icons.account_balance_rounded, 'color': Color(0xFF3B82F6)},
-    {'key': 'card', 'label': 'بطاقة بنكية', 'icon': Icons.credit_card_rounded, 'color': Color(0xFF0284C7)},
+    {
+      'key': 'sham',
+      'label': 'شام كاش',
+      'icon': Icons.account_balance_rounded,
+      'color': Color(0xFF0D9488),
+    },
+    {
+      'key': 'syriatel',
+      'label': 'سيريتل كاش',
+      'icon': Icons.bolt_rounded,
+      'color': Color(0xFFEF4444),
+    },
+    {
+      'key': 'binance',
+      'label': 'بينانس Pay',
+      'icon': Icons.currency_bitcoin_rounded,
+      'color': Color(0xFFF59E0B),
+    },
+    {
+      'key': 'usdt',
+      'label': 'USDT كريبتو',
+      'icon': Icons.stream_rounded,
+      'color': Color(0xFF10B981),
+    },
+    {
+      'key': 'haram',
+      'label': 'شركة الهرم',
+      'icon': Icons.store_rounded,
+      'color': Color(0xFF8B5CF6),
+    },
+    {
+      'key': 'bank',
+      'label': 'حساب بنكي',
+      'icon': Icons.account_balance_rounded,
+      'color': Color(0xFF3B82F6),
+    },
+    {
+      'key': 'card',
+      'label': 'بطاقة بنكية',
+      'icon': Icons.credit_card_rounded,
+      'color': Color(0xFF0284C7),
+    },
   ];
 
   @override
@@ -56,21 +93,33 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     super.initState();
     final m = widget.existingMethod;
     _titleController = TextEditingController(text: m?['title'] ?? '');
-    _imageUrlController = TextEditingController(text: m?['imageUrl'] ?? m?['iconUrl'] ?? '');
+    _imageUrlController = TextEditingController(
+      text: m?['imageUrl'] ?? m?['iconUrl'] ?? '',
+    );
     _accountController = TextEditingController(text: m?['account'] ?? '');
     _addressController = TextEditingController(text: m?['address'] ?? '');
     _feeController = TextEditingController(text: (m?['fee'] ?? 0).toString());
-    _minDepositController = TextEditingController(text: (m?['minDeposit'] ?? 1).toString());
-    _maxDepositController = TextEditingController(text: (m?['maxDeposit'] ?? 100000).toString());
-    _instructionsController = TextEditingController(text: m?['instructions'] ?? '');
-    _currencyUnitController = TextEditingController(text: m?['currencyUnit'] ?? '');
+    _minDepositController = TextEditingController(
+      text: (m?['minDeposit'] ?? 1).toString(),
+    );
+    _maxDepositController = TextEditingController(
+      text: (m?['maxDeposit'] ?? 100000).toString(),
+    );
+    _instructionsController = TextEditingController(
+      text: m?['instructions'] ?? '',
+    );
+    _currencyUnitController = TextEditingController(
+      text: m?['currencyUnit'] ?? '',
+    );
     _ratePerUsdController = TextEditingController(
       text: (m?['ratePerUsd'] != null && (m?['ratePerUsd'] as num) > 0)
           ? m!['ratePerUsd'].toString()
           : '1310',
     );
 
-    _selectedCurrency = m?['currencyType'] ?? (m?['isCustomCurrency'] == true ? 'OTHER' : (m?['currency'] ?? 'USD'));
+    _selectedCurrency =
+        m?['currencyType'] ??
+        (m?['isCustomCurrency'] == true ? 'OTHER' : (m?['currency'] ?? 'USD'));
     _selectedIcon = m?['iconKey'] ?? 'card';
     _isEnabled = m?['isEnabled'] ?? true;
     _requiresVerification = m?['requiresVerification'] ?? false;
@@ -88,23 +137,41 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     }
 
     if (m?['customFields'] is List && (m!['customFields'] as List).isNotEmpty) {
-      _customFields = (m!['customFields'] as List).map((e) {
-        if (e is Map) {
-          return {'name': e['name']?.toString() ?? '', 'required': e['required'] != false};
-        }
-        return {'name': e.toString(), 'required': true};
-      }).where((e) => (e['name'] as String).isNotEmpty).toList();
-    } else if (m?['requiredFields'] is List && (m!['requiredFields'] as List).isNotEmpty) {
+      _customFields = (m!['customFields'] as List)
+          .map<Map<String, dynamic>>((e) {
+            if (e is Map) {
+              return <String, dynamic>{
+                'name': e['name']?.toString().trim() ?? '',
+                'required': e['required'] != false,
+              };
+            }
+            return <String, dynamic>{
+              'name': e.toString().trim(),
+              'required': true,
+            };
+          })
+          .where((e) => (e['name'] as String).isNotEmpty)
+          .toList();
+    } else if (m?['requiredFields'] is List &&
+        (m!['requiredFields'] as List).isNotEmpty) {
       _customFields = (m!['requiredFields'] as List)
-          .map((e) => {'name': e.toString().trim(), 'required': true})
+          .map<Map<String, dynamic>>(
+            (e) => <String, dynamic>{
+              'name': e.toString().trim(),
+              'required': true,
+            },
+          )
           .where((e) => (e['name'] as String).isNotEmpty)
           .toList();
     } else if (m == null) {
-      _customFields = [
-        {'name': 'رقم العملية / إشعار التحويل', 'required': true},
+      _customFields = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'name': 'رقم العملية / إشعار التحويل',
+          'required': true,
+        },
       ];
     } else {
-      _customFields = [];
+      _customFields = <Map<String, dynamic>>[];
     }
   }
 
@@ -127,7 +194,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
   Future<void> _pickAndUploadImage() async {
     try {
       final picker = ImagePicker();
-      final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
       if (picked == null) return;
 
       setState(() => _isUploadingImage = true);
@@ -135,10 +205,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       final bytes = await picked.readAsBytes();
       final base64String = 'data:image/jpeg;base64,${base64Encode(bytes)}';
 
-      final res = await sl<ApiClient>().post('/banners/upload', data: {
-        'file': base64String,
-        'uploadPreset': 'ml_default',
-      });
+      final res = await sl<ApiClient>().post(
+        '/banners/upload',
+        data: {'file': base64String, 'uploadPreset': 'ml_default'},
+      );
 
       if (res.data != null && res.data['data'] != null && mounted) {
         final uploadedUrl = res.data['data']['url'] as String;
@@ -160,26 +230,39 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       if (mounted) {
         setState(() => _isUploadingImage = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('حدث خطأ أثناء رفع الصورة'), backgroundColor: Colors.redAccent),
+          const SnackBar(
+            content: Text('حدث خطأ أثناء رفع الصورة'),
+            backgroundColor: Colors.redAccent,
+          ),
         );
       }
     }
   }
 
   Color _getIconColor(String key) {
-    final opt = _iconOptions.firstWhere((e) => e['key'] == key, orElse: () => _iconOptions.last);
+    final opt = _iconOptions.firstWhere(
+      (e) => e['key'] == key,
+      orElse: () => _iconOptions.last,
+    );
     return opt['color'] as Color;
   }
 
   IconData _getIconData(String key) {
-    final opt = _iconOptions.firstWhere((e) => e['key'] == key, orElse: () => _iconOptions.last);
+    final opt = _iconOptions.firstWhere(
+      (e) => e['key'] == key,
+      orElse: () => _iconOptions.last,
+    );
     return opt['icon'] as IconData;
   }
 
   String _normalizeNumericInput(String raw) {
     const arabic = '٠١٢٣٤٥٦٧٨٩';
     const persian = '۰۱۲۳۴۵۶۷۸۹';
-    var out = raw.trim().replaceAll('٫', '.').replaceAll('٬', '').replaceAll(',', '.');
+    var out = raw
+        .trim()
+        .replaceAll('٫', '.')
+        .replaceAll('٬', '')
+        .replaceAll(',', '.');
     for (var i = 0; i < 10; i++) {
       out = out.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
     }
@@ -202,19 +285,26 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
 
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى إدخال اسم طريقة الإيداع'), backgroundColor: Colors.redAccent),
+        const SnackBar(
+          content: Text('يرجى إدخال اسم طريقة الإيداع'),
+          backgroundColor: Colors.redAccent,
+        ),
       );
       return;
     }
 
     final isCustom = _selectedCurrency == 'OTHER';
     final currencyUnit = _currencyUnitController.text.trim();
-    final ratePerUsd = double.tryParse(_normalizeNumericInput(_ratePerUsdController.text)) ?? 1.0;
+    final ratePerUsd =
+        double.tryParse(_normalizeNumericInput(_ratePerUsdController.text)) ??
+        1.0;
 
     if (isCustom && (currencyUnit.isEmpty || ratePerUsd <= 0)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('يرجى تحديد اسم الوحدة وسعر التحويل مقابل الدولار بشكل صحيح'),
+          content: Text(
+            'يرجى تحديد اسم الوحدة وسعر التحويل مقابل الدولار بشكل صحيح',
+          ),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -235,8 +325,12 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       'account': _accountController.text.trim(),
       'address': address,
       'fee': double.tryParse(_normalizeNumericInput(_feeController.text)) ?? 0,
-      'minDeposit': double.tryParse(_normalizeNumericInput(_minDepositController.text)) ?? 1,
-      'maxDeposit': double.tryParse(_normalizeNumericInput(_maxDepositController.text)) ?? 100000,
+      'minDeposit':
+          double.tryParse(_normalizeNumericInput(_minDepositController.text)) ??
+          1,
+      'maxDeposit':
+          double.tryParse(_normalizeNumericInput(_maxDepositController.text)) ??
+          100000,
       'instructions': _instructionsController.text.trim(),
       'isEnabled': _isEnabled,
       'allowReceiptImage': _receiptImageMode != 'hidden',
@@ -251,7 +345,8 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
 
     try {
       if (isEdit) {
-        final id = widget.existingMethod!['_id'] ?? widget.existingMethod!['id'];
+        final id =
+            widget.existingMethod!['_id'] ?? widget.existingMethod!['id'];
         await sl<ApiClient>().put('/deposits/admin/methods/$id', data: payload);
       } else {
         await sl<ApiClient>().post('/deposits/admin/methods', data: payload);
@@ -260,7 +355,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isEdit ? 'تم تحديث وسيلة الإيداع بنجاح ✅' : 'تمت إضافة وسيلة الإيداع بنجاح ✅'),
+          content: Text(
+            isEdit
+                ? 'تم تحديث وسيلة الإيداع بنجاح ✅'
+                : 'تمت إضافة وسيلة الإيداع بنجاح ✅',
+          ),
           backgroundColor: const Color(0xFF10B981),
         ),
       );
@@ -269,7 +368,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       if (!mounted) return;
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: const Text('حدث خطأ'), backgroundColor: Colors.redAccent),
+        SnackBar(
+          content: const Text('حدث خطأ'),
+          backgroundColor: Colors.redAccent,
+        ),
       );
     }
   }
@@ -286,12 +388,20 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
           backgroundColor: const Color(0xFF0F172A),
           elevation: 0,
           leading: IconButton(
-            icon: const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 20),
+            icon: const Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
             isEdit ? 'تعديل وسيلة الإيداع ⚙️' : 'إضافة وسيلة إيداع جديدة ✨',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              color: Colors.white,
+            ),
           ),
         ),
         body: Form(
@@ -304,7 +414,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               const SizedBox(height: 24),
 
               // Section 1: Basic Info
-              _buildSectionHeader('1. البيانات الأساسية ونوع الوسيلة', Icons.badge_outlined),
+              _buildSectionHeader(
+                '1. البيانات الأساسية ونوع الوسيلة',
+                Icons.badge_outlined,
+              ),
               const SizedBox(height: 12),
               _buildCardContainer([
                 // Title
@@ -312,16 +425,26 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                   controller: _titleController,
                   style: const TextStyle(color: Colors.white, fontSize: 14),
                   decoration: _inputDecoration(
-                    label: 'اسم طريقة الإيداع * (مثال: شام كاش، سيريتل كاش، USDT BEP20)',
+                    label:
+                        'اسم طريقة الإيداع * (مثال: شام كاش، سيريتل كاش، USDT BEP20)',
                     icon: Icons.title_rounded,
                   ),
                   onChanged: (_) => setState(() {}),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'اسم الطريقة مطلوب' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'اسم الطريقة مطلوب'
+                      : null,
                 ),
                 const SizedBox(height: 16),
 
                 // Currency Selection (Chips)
-                const Text('عملة الإيداع المعتمدة:', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold)),
+                const Text(
+                  'عملة الإيداع المعتمدة:',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -351,18 +474,28 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                     decoration: BoxDecoration(
                       color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.35)),
+                      border: Border.all(
+                        color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Row(
                           children: [
-                            Icon(Icons.currency_exchange_rounded, color: Color(0xFFA78BFA), size: 18),
+                            Icon(
+                              Icons.currency_exchange_rounded,
+                              color: Color(0xFFA78BFA),
+                              size: 18,
+                            ),
                             SizedBox(width: 8),
                             Text(
                               'إعدادات العملة المخصصة وسعر الصرف مقابل الدولار',
-                              style: TextStyle(color: Color(0xFFA78BFA), fontWeight: FontWeight.bold, fontSize: 13),
+                              style: TextStyle(
+                                color: Color(0xFFA78BFA),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                           ],
                         ),
@@ -373,13 +506,19 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                               flex: 3,
                               child: TextFormField(
                                 controller: _currencyUnitController,
-                                style: const TextStyle(color: Colors.white, fontSize: 14),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                ),
                                 decoration: _inputDecoration(
-                                  label: 'اسم العملة / رمز الوحدة (مثال: دينار عراقي أو IQD) *',
+                                  label:
+                                      'اسم العملة / رمز الوحدة (مثال: دينار عراقي أو IQD) *',
                                   icon: Icons.title_rounded,
                                 ),
                                 onChanged: (_) => setState(() {}),
-                                validator: (v) => (_selectedCurrency == 'OTHER' && (v == null || v.trim().isEmpty))
+                                validator: (v) =>
+                                    (_selectedCurrency == 'OTHER' &&
+                                        (v == null || v.trim().isEmpty))
                                     ? 'يرجى إدخال اسم الوحدة'
                                     : null,
                               ),
@@ -389,8 +528,15 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                               flex: 2,
                               child: TextFormField(
                                 controller: _ratePerUsdController,
-                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 14, fontWeight: FontWeight.bold),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                style: const TextStyle(
+                                  color: Color(0xFF38BDF8),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
                                 decoration: _inputDecoration(
                                   label: 'كم وحدة = 1 دولار؟ *',
                                   icon: Icons.calculate_outlined,
@@ -398,8 +544,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                                 onChanged: (_) => setState(() {}),
                                 validator: (v) {
                                   if (_selectedCurrency != 'OTHER') return null;
-                                  final numVal = double.tryParse(v?.trim() ?? '');
-                                  if (numVal == null || numVal <= 0) return 'قيمة غير صالحة';
+                                  final numVal = double.tryParse(
+                                    v?.trim() ?? '',
+                                  );
+                                  if (numVal == null || numVal <= 0)
+                                    return 'قيمة غير صالحة';
                                   return null;
                                 },
                               ),
@@ -408,33 +557,51 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                         ),
                         const SizedBox(height: 10),
                         // Live formula preview explanation
-                        Builder(builder: (context) {
-                          final unit = _currencyUnitController.text.trim().isNotEmpty
-                              ? _currencyUnitController.text.trim()
-                              : 'الوحدة';
-                          final rate = double.tryParse(_ratePerUsdController.text.trim()) ?? 1310.0;
-                          final exampleDeposit = (rate * 10).round();
-                          return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0F172A),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.white12),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF38BDF8)),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '💡 المعادلة: كل $rate $unit = 1.00 \$ دولار. عندما يدخل الزبون $exampleDeposit $unit، سيتم تحويل 10.00 \$ لحسابه (أو ما يعادلها بالليرة السورية حسب سعر صرف النظام إذا كان حسابه ليرة).',
-                                    style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.35),
+                        Builder(
+                          builder: (context) {
+                            final unit =
+                                _currencyUnitController.text.trim().isNotEmpty
+                                ? _currencyUnitController.text.trim()
+                                : 'الوحدة';
+                            final rate =
+                                double.tryParse(
+                                  _ratePerUsdController.text.trim(),
+                                ) ??
+                                1310.0;
+                            final exampleDeposit = (rate * 10).round();
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0F172A),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.white12),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.info_outline_rounded,
+                                    size: 16,
+                                    color: Color(0xFF38BDF8),
                                   ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '💡 المعادلة: كل $rate $unit = 1.00 \$ دولار. عندما يدخل الزبون $exampleDeposit $unit، سيتم تحويل 10.00 \$ لحسابه (أو ما يعادلها بالليرة السورية حسب سعر صرف النظام إذا كان حسابه ليرة).',
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 11,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),
@@ -442,7 +609,14 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                 const SizedBox(height: 16),
 
                 // Icon / Type Selection
-                const Text('نوع الأيقونة والوسيلة:', style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.bold)),
+                const Text(
+                  'نوع الأيقونة والوسيلة:',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 10,
@@ -455,28 +629,45 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                       borderRadius: BorderRadius.circular(12),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
-                          color: isSel ? optColor.withValues(alpha: 0.25) : const Color(0xFF1E293B),
+                          color: isSel
+                              ? optColor.withValues(alpha: 0.25)
+                              : const Color(0xFF1E293B),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSel ? optColor : Colors.white12,
                             width: isSel ? 1.8 : 1.0,
                           ),
                           boxShadow: isSel
-                              ? [BoxShadow(color: optColor.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 2))]
+                              ? [
+                                  BoxShadow(
+                                    color: optColor.withValues(alpha: 0.3),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ]
                               : null,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(opt['icon'] as IconData, size: 18, color: isSel ? optColor : Colors.white70),
+                            Icon(
+                              opt['icon'] as IconData,
+                              size: 18,
+                              color: isSel ? optColor : Colors.white70,
+                            ),
                             const SizedBox(width: 6),
                             Text(
                               opt['label'] as String,
                               style: TextStyle(
                                 color: isSel ? Colors.white : Colors.white70,
-                                fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                                fontWeight: isSel
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
                                 fontSize: 12.5,
                               ),
                             ),
@@ -491,7 +682,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               const SizedBox(height: 24),
 
               // Section 2: Image / Logo
-              _buildSectionHeader('2. صورة وشعار طريقة الشحن 🖼️', Icons.image_rounded),
+              _buildSectionHeader(
+                '2. صورة وشعار طريقة الشحن 🖼️',
+                Icons.image_rounded,
+              ),
               const SizedBox(height: 12),
               _buildCardContainer([
                 const Text(
@@ -501,21 +695,30 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _imageUrlController,
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'monospace'),
-                  decoration: _inputDecoration(
-                    label: 'رابط صورة الشعار (URL)',
-                    icon: Icons.link_rounded,
-                  ).copyWith(
-                    suffixIcon: _imageUrlController.text.trim().isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, color: Colors.white60, size: 18),
-                            onPressed: () {
-                              _imageUrlController.clear();
-                              setState(() {});
-                            },
-                          )
-                        : null,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontFamily: 'monospace',
                   ),
+                  decoration:
+                      _inputDecoration(
+                        label: 'رابط صورة الشعار (URL)',
+                        icon: Icons.link_rounded,
+                      ).copyWith(
+                        suffixIcon: _imageUrlController.text.trim().isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(
+                                  Icons.clear_rounded,
+                                  color: Colors.white60,
+                                  size: 18,
+                                ),
+                                onPressed: () {
+                                  _imageUrlController.clear();
+                                  setState(() {});
+                                },
+                              )
+                            : null,
+                      ),
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 12),
@@ -526,16 +729,32 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFF38BDF8),
                           side: const BorderSide(color: Color(0xFF0284C7)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        onPressed: _isUploadingImage ? null : _pickAndUploadImage,
+                        onPressed: _isUploadingImage
+                            ? null
+                            : _pickAndUploadImage,
                         icon: _isUploadingImage
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Color(0xFF38BDF8), strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  color: Color(0xFF38BDF8),
+                                  strokeWidth: 2,
+                                ),
+                              )
                             : const Icon(Icons.photo_library_rounded, size: 18),
                         label: Text(
-                          _isUploadingImage ? 'جارٍ الرفع...' : 'رفع صورة من المعرض 📷',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                          _isUploadingImage
+                              ? 'جارٍ الرفع...'
+                              : 'رفع صورة من المعرض 📷',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12.5,
+                          ),
                         ),
                       ),
                     ),
@@ -554,7 +773,12 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                           child: AppNetworkImage(
                             _imageUrlController.text.trim(),
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => const Icon(Icons.broken_image_rounded, color: Colors.redAccent, size: 28),
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(
+                                  Icons.broken_image_rounded,
+                                  color: Colors.redAccent,
+                                  size: 28,
+                                ),
                           ),
                         ),
                       ),
@@ -562,7 +786,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                       const Expanded(
                         child: Text(
                           'معاينة صورة طريقة الإيداع المعتمدة. ستظهر هذه الصورة للزبائن عند اختيار طريقة الشحن.',
-                          style: TextStyle(color: Color(0xFF34D399), fontSize: 12),
+                          style: TextStyle(
+                            color: Color(0xFF34D399),
+                            fontSize: 12,
+                          ),
                         ),
                       ),
                     ],
@@ -573,12 +800,19 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               const SizedBox(height: 24),
 
               // Section 3: Account & Address Details
-              _buildSectionHeader('3. بيانات التحويل واستلام الأموال', Icons.account_balance_wallet_rounded),
+              _buildSectionHeader(
+                '3. بيانات التحويل واستلام الأموال',
+                Icons.account_balance_wallet_rounded,
+              ),
               const SizedBox(height: 12),
               _buildCardContainer([
                 const Text(
                   'يمكنك إدخال اسم المستلم فقط، أو الرقم/العنوان فقط، أو كليهما معاً — أي حقل تتركه فارغاً لن يظهر للزبون.',
-                  style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4),
+                  style: TextStyle(
+                    color: Colors.white60,
+                    fontSize: 11,
+                    height: 1.4,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -593,9 +827,14 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _addressController,
-                  style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 14, fontFamily: 'monospace'),
+                  style: const TextStyle(
+                    color: Color(0xFF38BDF8),
+                    fontSize: 14,
+                    fontFamily: 'monospace',
+                  ),
                   decoration: _inputDecoration(
-                    label: 'رقم الحساب / رقم الهاتف / عنوان المحفظة أو الآيبان (اختياري)',
+                    label:
+                        'رقم الحساب / رقم الهاتف / عنوان المحفظة أو الآيبان (اختياري)',
                     icon: Icons.qr_code_rounded,
                   ),
                   onChanged: (_) => setState(() {}),
@@ -605,7 +844,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               const SizedBox(height: 24),
 
               // Section 4: Financial Rules & Fees
-              _buildSectionHeader('4. العمولات والحدود المالية', Icons.tune_rounded),
+              _buildSectionHeader(
+                '4. العمولات والحدود المالية',
+                Icons.tune_rounded,
+              ),
               const SizedBox(height: 12),
               _buildCardContainer([
                 Row(
@@ -613,8 +855,13 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                     Expanded(
                       child: TextFormField(
                         controller: _feeController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
                         decoration: _inputDecoration(
                           label: 'العمولة المقتطعة %',
                           icon: Icons.percent_rounded,
@@ -626,8 +873,13 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                     Expanded(
                       child: TextFormField(
                         controller: _minDepositController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
                         decoration: _inputDecoration(
                           label: 'الحد الأدنى',
                           icon: Icons.arrow_downward_rounded,
@@ -639,8 +891,13 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                     Expanded(
                       child: TextFormField(
                         controller: _maxDepositController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
                         decoration: _inputDecoration(
                           label: 'الحد الأقصى',
                           icon: Icons.arrow_upward_rounded,
@@ -655,7 +912,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               const SizedBox(height: 24),
 
               // Section 5: Verification & Status Options
-              _buildSectionHeader('5. خيارات التحقق والتفعيل', Icons.verified_user_rounded),
+              _buildSectionHeader(
+                '5. خيارات التحقق والتفعيل',
+                Icons.verified_user_rounded,
+              ),
               const SizedBox(height: 12),
               _buildCardContainer([
                 // Receipt Image Mode Selector
@@ -664,11 +924,19 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                   children: [
                     const Row(
                       children: [
-                        Icon(Icons.add_a_photo_rounded, color: Color(0xFF38BDF8), size: 20),
+                        Icon(
+                          Icons.add_a_photo_rounded,
+                          color: Color(0xFF38BDF8),
+                          size: 20,
+                        ),
                         SizedBox(width: 8),
                         Text(
                           'صورة إشعار التحويل (وصل / سكرين شوت 📷):',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                          ),
                         ),
                       ],
                     ),
@@ -718,7 +986,9 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                         : const Color(0xFF1E293B).withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _requiresVerification ? const Color(0xFF38BDF8) : Colors.white12,
+                      color: _requiresVerification
+                          ? const Color(0xFF38BDF8)
+                          : Colors.white12,
                       width: 1.2,
                     ),
                   ),
@@ -727,13 +997,18 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: (_requiresVerification ? const Color(0xFF38BDF8) : Colors.white24)
-                              .withValues(alpha: 0.15),
+                          color:
+                              (_requiresVerification
+                                      ? const Color(0xFF38BDF8)
+                                      : Colors.white24)
+                                  .withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Icon(
                           Icons.verified_user_rounded,
-                          color: _requiresVerification ? const Color(0xFF38BDF8) : Colors.white60,
+                          color: _requiresVerification
+                              ? const Color(0xFF38BDF8)
+                              : Colors.white60,
                           size: 20,
                         ),
                       ),
@@ -744,12 +1019,19 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                           children: [
                             Text(
                               'تتطلب توثيق الحساب (مخصصة للموثقين فقط) 🛡️',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                             SizedBox(height: 2),
                             Text(
                               'إذا تم تفعيلها، ستظهر مقفلة 🔒 عند الحسابات غير الموثقة ولا يمكن استخدامها حتى يتم التوثيق',
-                              style: TextStyle(color: Colors.white54, fontSize: 11),
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
@@ -758,7 +1040,8 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                         value: _requiresVerification,
                         activeColor: const Color(0xFF38BDF8),
                         checkColor: Colors.black,
-                        onChanged: (v) => setState(() => _requiresVerification = v ?? false),
+                        onChanged: (v) =>
+                            setState(() => _requiresVerification = v ?? false),
                       ),
                     ],
                   ),
@@ -774,7 +1057,9 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                         : const Color(0xFF1E293B).withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _isEnabled ? const Color(0xFF10B981) : Colors.white12,
+                      color: _isEnabled
+                          ? const Color(0xFF10B981)
+                          : Colors.white12,
                       width: 1.2,
                     ),
                   ),
@@ -783,12 +1068,20 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: (_isEnabled ? const Color(0xFF10B981) : Colors.grey).withValues(alpha: 0.2),
+                          color:
+                              (_isEnabled
+                                      ? const Color(0xFF10B981)
+                                      : Colors.grey)
+                                  .withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(
-                          _isEnabled ? Icons.check_circle_rounded : Icons.pause_circle_rounded,
-                          color: _isEnabled ? const Color(0xFF10B981) : Colors.grey,
+                          _isEnabled
+                              ? Icons.check_circle_rounded
+                              : Icons.pause_circle_rounded,
+                          color: _isEnabled
+                              ? const Color(0xFF10B981)
+                              : Colors.grey,
                           size: 22,
                         ),
                       ),
@@ -798,9 +1091,13 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _isEnabled ? 'طريقة الدفع مفعلة ومتاحة للزبائن الآن' : 'طريقة الدفع معطلة ومخفية عن الزبائن',
+                              _isEnabled
+                                  ? 'طريقة الدفع مفعلة ومتاحة للزبائن الآن'
+                                  : 'طريقة الدفع معطلة ومخفية عن الزبائن',
                               style: TextStyle(
-                                color: _isEnabled ? const Color(0xFF10B981) : Colors.grey.shade400,
+                                color: _isEnabled
+                                    ? const Color(0xFF10B981)
+                                    : Colors.grey.shade400,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13.5,
                               ),
@@ -808,7 +1105,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                             const SizedBox(height: 2),
                             const Text(
                               'يمكنك تفعيل أو إيقاف الوسيلة مؤقتاً بأي وقت دون حذف بياناتها.',
-                              style: TextStyle(color: Colors.white60, fontSize: 11.5),
+                              style: TextStyle(
+                                color: Colors.white60,
+                                fontSize: 11.5,
+                              ),
                             ),
                           ],
                         ),
@@ -826,7 +1126,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               const SizedBox(height: 24),
 
               // Section 6: Instructions
-              _buildSectionHeader('6. تعليمات التحويل للعميل', Icons.notes_rounded),
+              _buildSectionHeader(
+                '6. تعليمات التحويل للعميل',
+                Icons.notes_rounded,
+              ),
               const SizedBox(height: 12),
               _buildCardContainer([
                 TextFormField(
@@ -834,7 +1137,8 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                   maxLines: 3,
                   style: const TextStyle(color: Colors.white, fontSize: 13),
                   decoration: _inputDecoration(
-                    label: 'اكتب تعليمات واضحة تظهر للعميل (مثال: يرجى التحويل كـ USDT BEP20 حصراً وتصوير رقم العملية)',
+                    label:
+                        'اكتب تعليمات واضحة تظهر للعميل (مثال: يرجى التحويل كـ USDT BEP20 حصراً وتصوير رقم العملية)',
                     icon: Icons.info_outline_rounded,
                   ),
                   onChanged: (_) => setState(() {}),
@@ -844,7 +1148,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               const SizedBox(height: 24),
 
               // Section 7: Required Fields
-              _buildSectionHeader('7. الحقول المطلوبة من الزبون عند الإيداع 📋', Icons.playlist_add_check_rounded),
+              _buildSectionHeader(
+                '7. الحقول المطلوبة من الزبون عند الإيداع 📋',
+                Icons.playlist_add_check_rounded,
+              ),
               const SizedBox(height: 12),
               _buildRequiredFieldsSection(),
 
@@ -856,19 +1163,33 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                   backgroundColor: const Color(0xFF0284C7),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   elevation: 6,
                   shadowColor: const Color(0xFF0284C7).withValues(alpha: 0.5),
                 ),
                 onPressed: _isSaving ? null : _saveMethod,
                 icon: _isSaving
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
                     : const Icon(Icons.save_rounded, size: 22),
                 label: Text(
                   _isSaving
                       ? 'جارٍ الحفظ والاعتماد...'
-                      : (isEdit ? 'حفظ التعديلات على طريقة الإيداع' : 'إضافة واعتماد وسيلة الإيداع الآن'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      : (isEdit
+                            ? 'حفظ التعديلات على طريقة الإيداع'
+                            : 'إضافة واعتماد وسيلة الإيداع الآن'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
                 ),
               ),
             ],
@@ -885,7 +1206,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
         ),
       ],
     );
@@ -922,7 +1247,9 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
           decoration: BoxDecoration(
-            color: isSel ? color.withValues(alpha: 0.18) : const Color(0xFF1E293B).withValues(alpha: 0.5),
+            color: isSel
+                ? color.withValues(alpha: 0.18)
+                : const Color(0xFF1E293B).withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isSel ? color : Colors.white12,
@@ -974,7 +1301,9 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
   }
 
   String _getQuickFieldMode(bool Function(String) matcher) {
-    final idx = _customFields.indexWhere((f) => matcher(f['name']?.toString() ?? ''));
+    final idx = _customFields.indexWhere(
+      (f) => matcher(f['name']?.toString() ?? ''),
+    );
     if (idx == -1) return 'hidden';
     return _customFields[idx]['required'] == true ? 'required' : 'optional';
   }
@@ -989,11 +1318,16 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
         _customFields.removeWhere((f) => matcher(f['name']?.toString() ?? ''));
       } else {
         final isReq = mode == 'required';
-        final idx = _customFields.indexWhere((f) => matcher(f['name']?.toString() ?? ''));
+        final idx = _customFields.indexWhere(
+          (f) => matcher(f['name']?.toString() ?? ''),
+        );
         if (idx != -1) {
           _customFields[idx]['required'] = isReq;
         } else {
-          _customFields.add({'name': defaultLabel, 'required': isReq});
+          _customFields.add(<String, dynamic>{
+            'name': defaultLabel,
+            'required': isReq,
+          });
         }
       }
     });
@@ -1016,7 +1350,9 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
             decoration: BoxDecoration(
-              color: isSel ? color.withValues(alpha: 0.22) : const Color(0xFF0F172A),
+              color: isSel
+                  ? color.withValues(alpha: 0.22)
+                  : const Color(0xFF0F172A),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: isSel ? color : Colors.white12,
@@ -1058,11 +1394,18 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     Text(
                       subtitle,
-                      style: const TextStyle(color: Colors.white54, fontSize: 10.5),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 10.5,
+                      ),
                     ),
                   ],
                 ),
@@ -1091,12 +1434,20 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     return _buildCardContainer([
       const Row(
         children: [
-          Icon(Icons.playlist_add_check_rounded, color: Color(0xFF38BDF8), size: 20),
+          Icon(
+            Icons.playlist_add_check_rounded,
+            color: Color(0xFF38BDF8),
+            size: 20,
+          ),
           SizedBox(width: 8),
           Expanded(
             child: Text(
               'الحقول والبيانات المطلوبة من الزبون عند التحويل:',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 13.5,
+              ),
             ),
           ),
         ],
@@ -1135,7 +1486,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       const SizedBox(height: 14),
       const Text(
         'الحقول المفعّلة حالياً (ستظهر للزبون بالترتيب التالي):',
-        style: TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: Colors.white70,
+          fontSize: 11.5,
+          fontWeight: FontWeight.bold,
+        ),
       ),
       const SizedBox(height: 8),
 
@@ -1146,11 +1501,17 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
           decoration: BoxDecoration(
             color: const Color(0xFF38BDF8).withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+            border: Border.all(
+              color: const Color(0xFF38BDF8).withValues(alpha: 0.3),
+            ),
           ),
           child: const Row(
             children: [
-              Icon(Icons.info_outline_rounded, color: Color(0xFF38BDF8), size: 18),
+              Icon(
+                Icons.info_outline_rounded,
+                color: Color(0xFF38BDF8),
+                size: 18,
+              ),
               SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1175,16 +1536,22 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               decoration: BoxDecoration(
                 color: const Color(0xFF0F172A),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isReq ? const Color(0xFF0284C7).withValues(alpha: 0.4) : Colors.white12),
+                border: Border.all(
+                  color: isReq
+                      ? const Color(0xFF0284C7).withValues(alpha: 0.4)
+                      : Colors.white12,
+                ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    (name.contains('عملية') || name.contains('إشعار') || name.contains('كود'))
+                    (name.contains('عملية') ||
+                            name.contains('إشعار') ||
+                            name.contains('كود'))
                         ? Icons.receipt_long_rounded
                         : (name.contains('اسم') || name.contains('حساب'))
-                            ? Icons.person_rounded
-                            : Icons.edit_note_rounded,
+                        ? Icons.person_rounded
+                        : Icons.edit_note_rounded,
                     size: 18,
                     color: isReq ? const Color(0xFF38BDF8) : Colors.white54,
                   ),
@@ -1192,7 +1559,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                   Expanded(
                     child: Text(
                       name,
-                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   InkWell(
@@ -1203,7 +1574,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                     },
                     borderRadius: BorderRadius.circular(6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: isReq
                             ? const Color(0xFF10B981).withValues(alpha: 0.2)
@@ -1219,15 +1593,21 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            isReq ? Icons.lock_rounded : Icons.check_circle_outline_rounded,
+                            isReq
+                                ? Icons.lock_rounded
+                                : Icons.check_circle_outline_rounded,
                             size: 12,
-                            color: isReq ? const Color(0xFF34D399) : Colors.white60,
+                            color: isReq
+                                ? const Color(0xFF34D399)
+                                : Colors.white60,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             isReq ? 'إجباري *' : 'اختياري',
                             style: TextStyle(
-                              color: isReq ? const Color(0xFF34D399) : Colors.white70,
+                              color: isReq
+                                  ? const Color(0xFF34D399)
+                                  : Colors.white70,
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
                             ),
@@ -1238,7 +1618,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
+                      color: Color(0xFFEF4444),
+                    ),
                     tooltip: 'حذف الحقل',
                     onPressed: () {
                       setState(() {
@@ -1256,27 +1640,26 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       const Divider(color: Colors.white12),
       const SizedBox(height: 10),
 
-      // Input for custom field
+      // Input for custom field (full-width text input + clean action row below)
+      TextField(
+        controller: _newFieldCtrl,
+        style: const TextStyle(color: Colors.white, fontSize: 13),
+        decoration: _inputDecoration(
+          label: 'اسم حقل مخصص جديد',
+          hint: 'مثال: رقم الحساب المحول منه، اسم المستلم، كود البطاقة...',
+          icon: Icons.edit_note_rounded,
+        ),
+        onSubmitted: (_) => _addNewField(),
+      ),
+      const SizedBox(height: 8),
       Row(
         children: [
-          Expanded(
-            child: TextField(
-              controller: _newFieldCtrl,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              decoration: _inputDecoration(
-                label: 'اسم حقل مخصص جديد',
-                hint: 'مثال: رقم الحساب المحول منه، اسم المستلم، كود البطاقة...',
-                icon: Icons.edit_note_rounded,
-              ),
-              onSubmitted: (_) => _addNewField(),
-            ),
-          ),
-          const SizedBox(width: 8),
           InkWell(
-            onTap: () => setState(() => _newFieldIsRequired = !_newFieldIsRequired),
+            onTap: () =>
+                setState(() => _newFieldIsRequired = !_newFieldIsRequired),
             borderRadius: BorderRadius.circular(10),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
               decoration: BoxDecoration(
                 color: _newFieldIsRequired
                     ? const Color(0xFF10B981).withValues(alpha: 0.2)
@@ -1288,20 +1671,26 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                       : Colors.white12,
                 ),
               ),
-              child: Column(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    _newFieldIsRequired ? Icons.lock_rounded : Icons.lock_open_rounded,
-                    size: 16,
-                    color: _newFieldIsRequired ? const Color(0xFF34D399) : Colors.white60,
+                    _newFieldIsRequired
+                        ? Icons.lock_rounded
+                        : Icons.lock_open_rounded,
+                    size: 15,
+                    color: _newFieldIsRequired
+                        ? const Color(0xFF34D399)
+                        : Colors.white60,
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(width: 6),
                   Text(
-                    _newFieldIsRequired ? 'إجباري' : 'اختياري',
+                    _newFieldIsRequired ? 'الحقل إجباري *' : 'الحقل اختياري',
                     style: TextStyle(
-                      color: _newFieldIsRequired ? const Color(0xFF34D399) : Colors.white60,
-                      fontSize: 9.5,
+                      color: _newFieldIsRequired
+                          ? const Color(0xFF34D399)
+                          : Colors.white70,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -1310,16 +1699,23 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
             ),
           ),
           const SizedBox(width: 8),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          Expanded(
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0284C7),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: _addNewField,
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+              label: const Text(
+                'إضافة الحقل',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              ),
             ),
-            onPressed: _addNewField,
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('إضافة'),
           ),
         ],
       ),
@@ -1354,7 +1750,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       onTap: () {
         if (!alreadyAdded) {
           setState(() {
-            _customFields.add({'name': label, 'required': true});
+            _customFields.add(<String, dynamic>{
+              'name': label,
+              'required': true,
+            });
           });
         }
       },
@@ -1375,7 +1774,9 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              alreadyAdded ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded,
+              alreadyAdded
+                  ? Icons.check_circle_rounded
+                  : Icons.add_circle_outline_rounded,
               size: 13,
               color: alreadyAdded ? const Color(0xFF10B981) : Colors.white60,
             ),
@@ -1396,15 +1797,47 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
 
   void _addNewField() {
     final text = _newFieldCtrl.text.trim();
-    if (text.isNotEmpty && !_customFields.any((f) => f['name'] == text)) {
-      setState(() {
-        _customFields.add({'name': text, 'required': _newFieldIsRequired});
-        _newFieldCtrl.clear();
-      });
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى كتابة اسم الحقل الجديد أولاً'),
+          backgroundColor: Color(0xFFF59E0B),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
     }
+    if (_customFields.any((f) => (f['name']?.toString().trim() ?? '') == text)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('هذا الحقل مضاف مسبقاً'),
+          backgroundColor: Color(0xFFF59E0B),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      _customFields.add(<String, dynamic>{
+        'name': text,
+        'required': _newFieldIsRequired,
+      });
+      _newFieldCtrl.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('تمت إضافة الحقل "$text" ✅'),
+        backgroundColor: const Color(0xFF10B981),
+        duration: const Duration(seconds: 1),
+      ),
+    );
   }
 
-  Widget _buildCurrencyChip({required String code, required String title, required Color color}) {
+  Widget _buildCurrencyChip({
+    required String code,
+    required String title,
+    required Color color,
+  }) {
     final isSel = _selectedCurrency == code;
     return Expanded(
       child: InkWell(
@@ -1414,9 +1847,14 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
           decoration: BoxDecoration(
-            color: isSel ? color.withValues(alpha: 0.2) : const Color(0xFF1E293B),
+            color: isSel
+                ? color.withValues(alpha: 0.2)
+                : const Color(0xFF1E293B),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isSel ? color : Colors.white12, width: isSel ? 1.8 : 1.0),
+            border: Border.all(
+              color: isSel ? color : Colors.white12,
+              width: isSel ? 1.8 : 1.0,
+            ),
           ),
           child: Center(
             child: Text(
@@ -1433,7 +1871,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     );
   }
 
-  InputDecoration _inputDecoration({required String label, required IconData icon, String? hint}) {
+  InputDecoration _inputDecoration({
+    required String label,
+    required IconData icon,
+    String? hint,
+  }) {
     return InputDecoration(
       labelText: label,
       hintText: hint,
@@ -1442,17 +1884,30 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       filled: true,
       fillColor: const Color(0xFF162032),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white10)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white10)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.white10),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Colors.white10),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
+      ),
     );
   }
 
   Widget _buildLiveCardPreview(Color activeColor) {
-    final title = _titleController.text.trim().isNotEmpty ? _titleController.text.trim() : 'اسم طريقة الإيداع';
+    final title = _titleController.text.trim().isNotEmpty
+        ? _titleController.text.trim()
+        : 'اسم طريقة الإيداع';
     final account = _accountController.text.trim();
     final address = _addressController.text.trim();
-    final fee = _feeController.text.trim().isNotEmpty ? _feeController.text.trim() : '0';
+    final fee = _feeController.text.trim().isNotEmpty
+        ? _feeController.text.trim()
+        : '0';
 
     return Container(
       decoration: BoxDecoration(
@@ -1466,7 +1921,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: activeColor.withValues(alpha: 0.5), width: 1.5),
+        border: Border.all(
+          color: activeColor.withValues(alpha: 0.5),
+          width: 1.5,
+        ),
         boxShadow: [
           BoxShadow(
             color: activeColor.withValues(alpha: 0.25),
@@ -1492,16 +1950,27 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                       decoration: BoxDecoration(
                         color: activeColor.withValues(alpha: 0.25),
                         shape: BoxShape.circle,
-                        border: Border.all(color: activeColor.withValues(alpha: 0.6)),
+                        border: Border.all(
+                          color: activeColor.withValues(alpha: 0.6),
+                        ),
                       ),
                       child: ClipOval(
                         child: _imageUrlController.text.trim().isNotEmpty
                             ? AppNetworkImage(
                                 _imageUrlController.text.trim(),
                                 fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => Icon(_getIconData(_selectedIcon), color: Colors.white, size: 24),
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Icon(
+                                      _getIconData(_selectedIcon),
+                                      color: Colors.white,
+                                      size: 24,
+                                    ),
                               )
-                            : Icon(_getIconData(_selectedIcon), color: Colors.white, size: 24),
+                            : Icon(
+                                _getIconData(_selectedIcon),
+                                color: Colors.white,
+                                size: 24,
+                              ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -1510,39 +1979,55 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                       children: [
                         Text(
                           title,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Colors.white,
+                          ),
                         ),
                         if (account.isNotEmpty)
                           Text(
                             account,
-                            style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.white70,
+                            ),
                           ),
                       ],
                     ),
                   ],
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: _selectedCurrency == 'USD'
                         ? const Color(0xFF10B981).withValues(alpha: 0.25)
                         : _selectedCurrency == 'SYP'
-                            ? const Color(0xFFEF4444).withValues(alpha: 0.25)
-                            : const Color(0xFF8B5CF6).withValues(alpha: 0.25),
+                        ? const Color(0xFFEF4444).withValues(alpha: 0.25)
+                        : const Color(0xFF8B5CF6).withValues(alpha: 0.25),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: _selectedCurrency == 'USD'
                           ? const Color(0xFF10B981)
                           : _selectedCurrency == 'SYP'
-                              ? const Color(0xFFEF4444)
-                              : const Color(0xFF8B5CF6),
+                          ? const Color(0xFFEF4444)
+                          : const Color(0xFF8B5CF6),
                     ),
                   ),
                   child: Text(
                     _selectedCurrency == 'OTHER'
-                        ? (_currencyUnitController.text.isNotEmpty ? _currencyUnitController.text : 'عملة أخرى')
+                        ? (_currencyUnitController.text.isNotEmpty
+                              ? _currencyUnitController.text
+                              : 'عملة أخرى')
                         : _selectedCurrency,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.white),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
@@ -1554,7 +2039,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               // Address display in monospace
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(10),
@@ -1583,47 +2071,86 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         'عمولة: $fee%',
-                        style: const TextStyle(color: Color(0xFFFCD34D), fontSize: 11, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          color: Color(0xFFFCD34D),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     if (_receiptImageMode == 'required') ...[
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.25),
+                          color: const Color(
+                            0xFF10B981,
+                          ).withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.camera_alt_rounded, color: Color(0xFF34D399), size: 12),
+                            Icon(
+                              Icons.camera_alt_rounded,
+                              color: Color(0xFF34D399),
+                              size: 12,
+                            ),
                             SizedBox(width: 4),
-                            Text('إشعار إلزامي 📷', style: TextStyle(color: Color(0xFF34D399), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                            Text(
+                              'إشعار إلزامي 📷',
+                              style: TextStyle(
+                                color: Color(0xFF34D399),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                     ] else if (_receiptImageMode == 'optional') ...[
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.25),
+                          color: const Color(
+                            0xFF0284C7,
+                          ).withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.camera_alt_rounded, color: Color(0xFF38BDF8), size: 12),
+                            Icon(
+                              Icons.camera_alt_rounded,
+                              color: Color(0xFF38BDF8),
+                              size: 12,
+                            ),
                             SizedBox(width: 4),
-                            Text('إشعار اختياري 📷', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                            Text(
+                              'إشعار اختياري 📷',
+                              style: TextStyle(
+                                color: Color(0xFF38BDF8),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -1631,17 +2158,33 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                     if (_requiresVerification) ...[
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF38BDF8).withValues(alpha: 0.25),
+                          color: const Color(
+                            0xFF38BDF8,
+                          ).withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.verified_user_rounded, color: Color(0xFF38BDF8), size: 12),
+                            Icon(
+                              Icons.verified_user_rounded,
+                              color: Color(0xFF38BDF8),
+                              size: 12,
+                            ),
                             SizedBox(width: 4),
-                            Text('يتطلب توثيق 🛡️', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                            Text(
+                              'يتطلب توثيق 🛡️',
+                              style: TextStyle(
+                                color: Color(0xFF38BDF8),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ],
                         ),
                       ),

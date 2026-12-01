@@ -956,47 +956,48 @@ class _AdminDepositsPageState extends State<AdminDepositsPage> {
                   ),
                 ),
 
-                const SizedBox(height: 10),
-
-                // Operation ID / TxID Box
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF090E1A),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white12),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.tag_rounded, size: 15, color: Color(0xFFFACC15)),
-                      const SizedBox(width: 4),
-                      Text('رقم العملية: ', style: TextStyle(color: Colors.grey.shade400, fontSize: 11.5)),
-                      Expanded(
-                        child: SelectableText(
-                          operationNumber,
-                          style: const TextStyle(
-                            color: Color(0xFFFACC15),
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12.5,
-                            fontFamily: 'monospace',
+                // Operation ID / TxID Box (only show when an actual operation number exists)
+                if (operationNumber.isNotEmpty && !operationNumber.startsWith('OP-')) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF090E1A),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.tag_rounded, size: 15, color: Color(0xFFFACC15)),
+                        const SizedBox(width: 4),
+                        Text('رقم العملية: ', style: TextStyle(color: Colors.grey.shade400, fontSize: 11.5)),
+                        Expanded(
+                          child: SelectableText(
+                            operationNumber,
+                            style: const TextStyle(
+                              color: Color(0xFFFACC15),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                              fontFamily: 'monospace',
+                            ),
                           ),
                         ),
-                      ),
-                      InkWell(
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: operationNumber));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('تم نسخ رقم العملية ✅'), duration: Duration(seconds: 1)),
-                          );
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.all(4),
-                          child: Icon(Icons.copy_rounded, color: Color(0xFFFACC15), size: 16),
+                        InkWell(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: operationNumber));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('تم نسخ رقم العملية ✅'), duration: Duration(seconds: 1)),
+                            );
+                          },
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(Icons.copy_rounded, color: Color(0xFFFACC15), size: 16),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                ],
 
                 // Custom dynamic fields data submitted by customer
                 Builder(

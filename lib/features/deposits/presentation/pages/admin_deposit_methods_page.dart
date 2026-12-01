@@ -678,55 +678,54 @@ class _AdminDepositMethodsPageState extends State<AdminDepositMethodsPage> {
               ],
             ),
 
-            const SizedBox(height: 10),
-
-            // Row 2: Account/Address Container with Copy Button
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF090E1A),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.qr_code_2_rounded, size: 16, color: brandColor),
-                  const SizedBox(width: 6),
-                  Text('العنوان: ', style: TextStyle(color: Colors.grey.shade400, fontSize: 11)),
-                  Expanded(
-                    child: SelectableText(
-                      address.toString().isNotEmpty ? address : 'لم يتم تحديد عنوان',
-                      style: const TextStyle(
-                        color: Color(0xFF38BDF8),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12.5,
-                        fontFamily: 'monospace',
-                        letterSpacing: 0.4,
+            // Row 2: Account/Address Container with Copy Button (only if address is provided)
+            if (address.toString().isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF090E1A),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.qr_code_2_rounded, size: 16, color: brandColor),
+                    const SizedBox(width: 6),
+                    Text('العنوان: ', style: TextStyle(color: Colors.grey.shade400, fontSize: 11)),
+                    Expanded(
+                      child: SelectableText(
+                        address.toString(),
+                        style: const TextStyle(
+                          color: Color(0xFF38BDF8),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                          fontFamily: 'monospace',
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
-                  ),
-                  InkWell(
-                    onTap: () {
-                      if (address.toString().isNotEmpty) {
-                        Clipboard.setData(ClipboardData(text: address));
+                    InkWell(
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: address.toString()));
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('تم نسخ العنوان بنجاح ✅'), duration: Duration(seconds: 1)),
                         );
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(Icons.copy_rounded, color: Color(0xFF38BDF8), size: 15),
                       ),
-                      child: const Icon(Icons.copy_rounded, color: Color(0xFF38BDF8), size: 15),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
 
             const SizedBox(height: 10),
 
@@ -768,7 +767,17 @@ class _AdminDepositMethodsPageState extends State<AdminDepositMethodsPage> {
                     final customFields = (m['customFields'] is List && (m['customFields'] as List).isNotEmpty)
                         ? (m['customFields'] as List)
                         : (m['requiredFields'] is List ? (m['requiredFields'] as List) : const []);
-                    if (customFields.isEmpty) return const SizedBox.shrink();
+                    if (customFields.isEmpty) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: const Text('بدون حقول إضافية', style: TextStyle(fontSize: 10.5, color: Colors.white54)),
+                      );
+                    }
                     final reqCount = customFields.where((f) => (f is Map) ? (f['required'] == true) : true).length;
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -795,8 +804,8 @@ class _AdminDepositMethodsPageState extends State<AdminDepositMethodsPage> {
                 ),
                 Builder(
                   builder: (_) {
-                    final allowImg = m['allowReceiptImage'] != false;
                     final reqImg = m['requiresReceiptImage'] == true;
+                    final allowImg = reqImg || m['allowReceiptImage'] == true;
                     if (!allowImg) {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),

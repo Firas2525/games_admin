@@ -75,14 +75,16 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     _isEnabled = m?['isEnabled'] ?? true;
     _requiresVerification = m?['requiresVerification'] ?? false;
 
-    final allowImg = m?['allowReceiptImage'] != false;
     final reqImg = m?['requiresReceiptImage'] == true;
-    if (!allowImg) {
+    final allowImg = reqImg || m?['allowReceiptImage'] == true;
+    if (m == null) {
       _receiptImageMode = 'hidden';
     } else if (reqImg) {
       _receiptImageMode = 'required';
-    } else {
+    } else if (allowImg) {
       _receiptImageMode = 'optional';
+    } else {
+      _receiptImageMode = 'hidden';
     }
 
     if (m?['customFields'] is List && (m!['customFields'] as List).isNotEmpty) {
@@ -174,22 +176,40 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     return opt['icon'] as IconData;
   }
 
+  String _normalizeNumericInput(String raw) {
+    const arabic = '٠١٢٣٤٥٦٧٨٩';
+    const persian = '۰۱۲۳۴۵۶۷۸۹';
+    var out = raw.trim().replaceAll('٫', '.').replaceAll('٬', '').replaceAll(',', '.');
+    for (var i = 0; i < 10; i++) {
+      out = out.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+    }
+    return out;
+  }
+
   Future<void> _saveMethod() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى مراجعة الحقول الإلزامية قبل الحفظ'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+      return;
+    }
 
     final title = _titleController.text.trim();
     final address = _addressController.text.trim();
 
-    if (title.isEmpty || address.isEmpty) {
+    if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى ملء الحقول الإلزامية'), backgroundColor: Colors.redAccent),
+        const SnackBar(content: Text('يرجى إدخال اسم طريقة الإيداع'), backgroundColor: Colors.redAccent),
       );
       return;
     }
 
     final isCustom = _selectedCurrency == 'OTHER';
     final currencyUnit = _currencyUnitController.text.trim();
-    final ratePerUsd = double.tryParse(_ratePerUsdController.text.trim()) ?? 1.0;
+    final ratePerUsd = double.tryParse(_normalizeNumericInput(_ratePerUsdController.text)) ?? 1.0;
 
     if (isCustom && (currencyUnit.isEmpty || ratePerUsd <= 0)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -214,9 +234,9 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       'iconKey': _selectedIcon,
       'account': _accountController.text.trim(),
       'address': address,
-      'fee': double.tryParse(_feeController.text.trim()) ?? 0,
-      'minDeposit': double.tryParse(_minDepositController.text.trim()) ?? 1,
-      'maxDeposit': double.tryParse(_maxDepositController.text.trim()) ?? 100000,
+      'fee': double.tryParse(_normalizeNumericInput(_feeController.text)) ?? 0,
+      'minDeposit': double.tryParse(_normalizeNumericInput(_minDepositController.text)) ?? 1,
+      'maxDeposit': double.tryParse(_normalizeNumericInput(_maxDepositController.text)) ?? 100000,
       'instructions': _instructionsController.text.trim(),
       'isEnabled': _isEnabled,
       'allowReceiptImage': _receiptImageMode != 'hidden',
@@ -556,11 +576,16 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               _buildSectionHeader('3. بيانات التحويل واستلام الأموال', Icons.account_balance_wallet_rounded),
               const SizedBox(height: 12),
               _buildCardContainer([
+                const Text(
+                  'يمكنك إدخال اسم المستلم فقط، أو الرقم/العنوان فقط، أو كليهما معاً — أي حقل تتركه فارغاً لن يظهر للزبون.',
+                  style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4),
+                ),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _accountController,
                   style: const TextStyle(color: Colors.white, fontSize: 14),
                   decoration: _inputDecoration(
-                    label: 'اسم صاحب الحساب / المستلم المعتمد (مثال: شركة المتجر أو اسم الوكيل)',
+                    label: 'اسم صاحب الحساب / المستلم (اختياري)',
                     icon: Icons.person_outline_rounded,
                   ),
                   onChanged: (_) => setState(() {}),
@@ -570,11 +595,10 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                   controller: _addressController,
                   style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 14, fontFamily: 'monospace'),
                   decoration: _inputDecoration(
-                    label: 'رقم الحساب / رقم الهاتف / عنوان المحفظة أو الآيبان *',
+                    label: 'رقم الحساب / رقم الهاتف / عنوان المحفظة أو الآيبان (اختياري)',
                     icon: Icons.qr_code_rounded,
                   ),
                   onChanged: (_) => setState(() {}),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'عنوان التحويل مطلوب' : null,
                 ),
               ]),
 
@@ -934,7 +958,136 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
     );
   }
 
+  bool _isOperationFieldName(String name) {
+    final lower = name.toLowerCase();
+    return lower.contains('عملية') ||
+        lower.contains('إشعار') ||
+        lower.contains('اشعار') ||
+        lower.contains('مرجع') ||
+        lower.contains('txid') ||
+        lower.contains('hash');
+  }
+
+  bool _isSenderNameFieldName(String name) {
+    final lower = name.toLowerCase();
+    return lower.contains('اسم');
+  }
+
+  String _getQuickFieldMode(bool Function(String) matcher) {
+    final idx = _customFields.indexWhere((f) => matcher(f['name']?.toString() ?? ''));
+    if (idx == -1) return 'hidden';
+    return _customFields[idx]['required'] == true ? 'required' : 'optional';
+  }
+
+  void _setQuickFieldMode({
+    required bool Function(String) matcher,
+    required String defaultLabel,
+    required String mode,
+  }) {
+    setState(() {
+      if (mode == 'hidden') {
+        _customFields.removeWhere((f) => matcher(f['name']?.toString() ?? ''));
+      } else {
+        final isReq = mode == 'required';
+        final idx = _customFields.indexWhere((f) => matcher(f['name']?.toString() ?? ''));
+        if (idx != -1) {
+          _customFields[idx]['required'] = isReq;
+        } else {
+          _customFields.add({'name': defaultLabel, 'required': isReq});
+        }
+      }
+    });
+  }
+
+  Widget _buildQuickFieldControlRow({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required String currentMode,
+    required ValueChanged<String> onSelect,
+  }) {
+    Widget modePill(String mode, String label, Color color) {
+      final isSel = currentMode == mode;
+      return Expanded(
+        child: InkWell(
+          onTap: () => onSelect(mode),
+          borderRadius: BorderRadius.circular(8),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+            decoration: BoxDecoration(
+              color: isSel ? color.withValues(alpha: 0.22) : const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: isSel ? color : Colors.white12,
+                width: isSel ? 1.4 : 1,
+              ),
+            ),
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: isSel ? Colors.white : Colors.white60,
+                  fontSize: 11,
+                  fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF131D31),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 17, color: const Color(0xFF38BDF8)),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(color: Colors.white54, fontSize: 10.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              modePill('hidden', 'مخفي (لا يظهر)', const Color(0xFFEF4444)),
+              const SizedBox(width: 6),
+              modePill('optional', 'اختياري', const Color(0xFF38BDF8)),
+              const SizedBox(width: 6),
+              modePill('required', 'إجباري *', const Color(0xFF10B981)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildRequiredFieldsSection() {
+    final opMode = _getQuickFieldMode(_isOperationFieldName);
+    final nameMode = _getQuickFieldMode(_isSenderNameFieldName);
+
     return _buildCardContainer([
       const Row(
         children: [
@@ -950,10 +1103,41 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
       ),
       const SizedBox(height: 6),
       const Text(
-        'يمكنك تحديد أي حقل تريده (رقم عملية، اسم صاحب الحساب، كود، إلخ)، والتحكم بكل حقل هل هو إجباري أم اختياري، أو حذف كل الحقول إن كانت الطريقة لا تتطلب ذلك.',
+        'تحكم بحرية تامة بما يظهر للزبون: رقم العملية فقط، اسم المرسل فقط، كليهما، أو حقول مخصصة أخرى (أو إخفاء الكل ليظهر المبلغ فقط).',
         style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4),
       ),
       const SizedBox(height: 12),
+
+      // Quick Controls for Operation Number & Sender Name
+      _buildQuickFieldControlRow(
+        title: 'حقل رقم العملية / إشعار التحويل',
+        subtitle: 'تحكم بإظهاره أو إخفائه للزبون عند الإيداع',
+        icon: Icons.receipt_long_rounded,
+        currentMode: opMode,
+        onSelect: (mode) => _setQuickFieldMode(
+          matcher: _isOperationFieldName,
+          defaultLabel: 'رقم العملية / إشعار التحويل',
+          mode: mode,
+        ),
+      ),
+      const SizedBox(height: 8),
+      _buildQuickFieldControlRow(
+        title: 'حقل اسم المرسل / صاحب الحساب',
+        subtitle: 'تحكم بإظهاره أو إخفائه للزبون عند الإيداع',
+        icon: Icons.person_rounded,
+        currentMode: nameMode,
+        onSelect: (mode) => _setQuickFieldMode(
+          matcher: _isSenderNameFieldName,
+          defaultLabel: 'اسم صاحب الحساب المحول منه',
+          mode: mode,
+        ),
+      ),
+      const SizedBox(height: 14),
+      const Text(
+        'الحقول المفعّلة حالياً (ستظهر للزبون بالترتيب التالي):',
+        style: TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.bold),
+      ),
+      const SizedBox(height: 8),
 
       // Active Fields List
       if (_customFields.isEmpty)
@@ -1266,8 +1450,8 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
 
   Widget _buildLiveCardPreview(Color activeColor) {
     final title = _titleController.text.trim().isNotEmpty ? _titleController.text.trim() : 'اسم طريقة الإيداع';
-    final account = _accountController.text.trim().isNotEmpty ? _accountController.text.trim() : 'اسم صاحب الحساب';
-    final address = _addressController.text.trim().isNotEmpty ? _addressController.text.trim() : '0000 0000 0000 0000';
+    final account = _accountController.text.trim();
+    final address = _addressController.text.trim();
     final fee = _feeController.text.trim().isNotEmpty ? _feeController.text.trim() : '0';
 
     return Container(
@@ -1328,10 +1512,11 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
                           title,
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
                         ),
-                        Text(
-                          account,
-                          style: const TextStyle(fontSize: 11.5, color: Colors.white70),
-                        ),
+                        if (account.isNotEmpty)
+                          Text(
+                            account,
+                            style: const TextStyle(fontSize: 11.5, color: Colors.white70),
+                          ),
                       ],
                     ),
                   ],
@@ -1363,29 +1548,31 @@ class _AdminDepositMethodFormPageState extends State<AdminDepositMethodFormPage>
               ],
             ),
 
-            const SizedBox(height: 18),
+            if (address.isNotEmpty) ...[
+              const SizedBox(height: 18),
 
-            // Address display in monospace
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white12),
-              ),
-              child: Text(
-                address,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF38BDF8),
+              // Address display in monospace
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white12),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                child: Text(
+                  address,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF38BDF8),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
+            ],
 
             const SizedBox(height: 14),
 

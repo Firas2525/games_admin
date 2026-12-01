@@ -1334,8 +1334,17 @@ class _AdminCustomOrdersPageState extends State<AdminCustomOrdersPage> {
     final originalPrice = (order['costPrice'] as num?)?.toDouble() ??
         (order['originalPrice'] as num?)?.toDouble() ??
         0.0;
-    final profit =
-        (order['profit'] as num?)?.toDouble() ?? (priceCharged - originalPrice);
+    final rawProfit = (order['profit'] as num?)?.toDouble();
+    final diffProfit = (priceCharged - originalPrice) > 0
+        ? double.parse((priceCharged - originalPrice).toStringAsFixed(4))
+        : 0.0;
+    final isFailedOrCancelled = status == 'failed' ||
+        status == 'rejected' ||
+        status == 'cancelled' ||
+        status == 'refunded';
+    final profit = isFailedOrCancelled
+        ? 0.0
+        : ((rawProfit != null && rawProfit > 0) ? rawProfit : diffProfit);
     final currency = order['currency'] ?? (userIsSyp ? 'SYP' : 'USD');
 
     final createdAt = order['createdAt'] != null

@@ -1467,9 +1467,17 @@ class _AdminAllOrdersPageState extends State<AdminAllOrdersPage> {
 
     // Financial
     final currencySymbol = _formatCurrencySymbol(order);
-    final userPrice = (order['userPrice'] ?? order['priceCharged'] ?? order['price'] ?? 0);
-    final costPrice = (order['costPrice'] ?? order['cost'] ?? 0);
-    final profit = (order['profit'] ?? (userPrice - costPrice));
+    final userPrice = ((order['userPrice'] ?? order['priceCharged'] ?? order['price'] ?? 0) as num).toDouble();
+    final costPrice = ((order['costPrice'] ?? order['cost'] ?? 0) as num).toDouble();
+    final rawProfit = (order['profit'] as num?)?.toDouble();
+    final isFailedOrCancelled = status == 'failed' || status == 'cancelled' || status == 'rejected';
+    final profit = isFailedOrCancelled
+        ? 0.0
+        : ((rawProfit != null && rawProfit > 0)
+            ? rawProfit
+            : ((userPrice - costPrice) > 0
+                ? double.parse((userPrice - costPrice).toStringAsFixed(4))
+                : 0.0));
 
     // Provider & Execution
     final sourceBadge = _getSourceBadgeTitle(order);

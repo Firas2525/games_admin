@@ -347,14 +347,24 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
     });
   }
 
+  String _normalizeNumericInput(String raw) {
+    const arabic = '٠١٢٣٤٥٦٧٨٩';
+    const persian = '۰۱۲۳۴۵۶۷۸۹';
+    var out = raw.trim().replaceAll('٫', '.').replaceAll('٬', '').replaceAll(',', '.');
+    for (var i = 0; i < 10; i++) {
+      out = out.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+    }
+    return out;
+  }
+
   double get _profit {
-    final cost = double.tryParse(_originalPriceController.text.trim()) ?? 0.0;
-    final selling = double.tryParse(_priceController.text.trim()) ?? 0.0;
+    final cost = double.tryParse(_normalizeNumericInput(_originalPriceController.text)) ?? 0.0;
+    final selling = double.tryParse(_normalizeNumericInput(_priceController.text)) ?? 0.0;
     return selling - cost;
   }
 
   double get _profitPercentage {
-    final cost = double.tryParse(_originalPriceController.text.trim()) ?? 0.0;
+    final cost = double.tryParse(_normalizeNumericInput(_originalPriceController.text)) ?? 0.0;
     final profit = _profit;
     if (cost <= 0) return 0.0;
     return (profit / cost) * 100.0;
@@ -363,9 +373,9 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final cost = double.tryParse(_originalPriceController.text.trim()) ?? 0.0;
-    final price = double.tryParse(_priceController.text.trim()) ?? 0.0;
-    final unitsPerDollar = double.tryParse(_unitsPerDollarController.text.trim()) ?? 0.0;
+    final cost = double.tryParse(_normalizeNumericInput(_originalPriceController.text)) ?? 0.0;
+    final price = double.tryParse(_normalizeNumericInput(_priceController.text)) ?? 0.0;
+    final unitsPerDollar = double.tryParse(_normalizeNumericInput(_unitsPerDollarController.text)) ?? 0.0;
 
     if (_isExchange && unitsPerDollar <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -389,9 +399,9 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
       return;
     }
 
-    final minCount = int.tryParse(_minQuantityController.text.trim()) ?? 1;
+    final minCount = int.tryParse(_normalizeNumericInput(_minQuantityController.text)) ?? 1;
     final maxCount =
-        int.tryParse(_maxQuantityController.text.trim()) ?? minCount;
+        int.tryParse(_normalizeNumericInput(_maxQuantityController.text)) ?? minCount;
 
     if (minCount < 1) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -445,6 +455,7 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
         'currency': _selectedCurrency == 'SYP' ? 'ل.س' : '\$',
         'originalPrice': effectiveCost,
         'price': effectivePrice,
+        'sellingPrice': effectivePrice,
         'minCount': minCount,
         'maxCount': maxCount,
         'image': _uploadedImageUrl?.trim() ?? '',

@@ -90,10 +90,46 @@ class _AdminCustomOrdersPageState extends State<AdminCustomOrdersPage> {
     }
   }
 
+  String _resolveProductName(Map<String, dynamic> order) {
+    final item = order['item'] is Map ? order['item'] as Map : null;
+    final prod = order['productId'] is Map ? order['productId'] as Map : null;
+    final candidates = [
+      order['productName'],
+      item?['name'],
+      if (prod?['isNameOverridden'] == true) prod?['customName'],
+      prod?['name'],
+      order['name'],
+    ];
+    for (final c in candidates) {
+      final s = c?.toString().trim() ?? '';
+      if (s.isNotEmpty) return s;
+    }
+    return 'منتج خاص';
+  }
+
+  String _resolveProductImage(Map<String, dynamic> order) {
+    final item = order['item'] is Map ? order['item'] as Map : null;
+    final prod = order['productId'] is Map ? order['productId'] as Map : null;
+    final candidates = [
+      order['image'],
+      item?['image'],
+      if (prod?['isImageOverridden'] == true) prod?['customImage'],
+      prod?['customImage'],
+      prod?['image'],
+      prod?['subCategoryImage'],
+      prod?['providerImage'],
+    ];
+    for (final c in candidates) {
+      final s = c?.toString().trim() ?? '';
+      if (s.isNotEmpty) return s;
+    }
+    return '';
+  }
+
   // --- Complete Order Action ---
   Future<void> _completeOrder(Map<String, dynamic> order) async {
     final orderId = order['_id'] ?? order['id'];
-    final productName = order['item']?['name'] ?? order['name'] ?? 'منتج خاص';
+    final productName = _resolveProductName(order);
     final user = order['userId'] as Map<String, dynamic>?;
     final userName = user?['name'] ?? 'الزبون';
     final noteController = TextEditingController();
@@ -504,7 +540,7 @@ class _AdminCustomOrdersPageState extends State<AdminCustomOrdersPage> {
 
   Future<void> _deleteSingleOrder(Map<String, dynamic> order) async {
     final orderId = order['orderId'] ?? order['_id'] ?? order['id'];
-    final productName = order['productName'] ?? 'هذا الطلب';
+    final productName = _resolveProductName(order);
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -1238,25 +1274,58 @@ class _AdminCustomOrdersPageState extends State<AdminCustomOrdersPage> {
 
   Widget _buildOrderCard(Map<String, dynamic> order) {
     final orderId = (order['_id'] ?? order['id'] ?? '').toString();
+    final displayOrderId = (order['orderId'] ?? orderId).toString();
     final isExpanded = _expandedOrderIds.contains(orderId);
     final status = (order['status'] ?? 'pending').toString().toLowerCase();
 
-    final user = order['userId'] as Map<String, dynamic>?;
+    final user = order['userId'] is Map
+        ? Map<String, dynamic>.from(order['userId'] as Map)
+        : null;
     final userName = user?['name'] ?? order['userName'] ?? 'زبون غير مسجل';
     final userEmail = user?['email'] ?? order['userEmail'] ?? '';
     final userBalance = (user?['balance'] as num?)?.toDouble() ?? 0.0;
-    final userIsSyp = user?['isSyp'] == true;
+    final userIsSyp = user?['isSyp'] == true ||
+        (user?['currency']?.toString().toUpperCase() == 'SYP');
 
-    final item = order['item'] as Map<String, dynamic>?;
-    final productName = item?['name'] ?? order['name'] ?? 'منتج خاص';
+    final item = order['item'] is Map
+        ? Map<String, dynamic>.from(order['item'] as Map)
+        : null;
+    final prod = order['productId'] is Map
+        ? Map<String, dynamic>.from(order['productId'] as Map)
+        : null;
+    final productName = _resolveProductName(order);
     final productCategory =
-        item?['category'] ?? order['category'] ?? 'مزودي الخاص';
-    final productMainCategory = item?['mainCategory'] ?? 'games';
-    final productImg = item?['image'] ?? '';
+        (order['category']?.toString().trim().isNotEmpty == true
+                ? order['category'].toString().trim()
+                : null) ??
+            item?['category']?.toString() ??
+            prod?['category']?.toString() ??
+            'مزودي الخاص';
+    final productMainCategory =
+        order['mainCategory']?.toString() ??
+            item?['mainCategory']?.toString() ??
+            prod?['mainCategory']?.toString() ??
+            'games';
+    final productImg = _resolveProductImage(order);
+    final quantity = (order['quantity'] as num?)?.toInt() ?? 1;
 
-    final targetId = (order['targetId'] ?? '').toString();
-    final extraFields =
-        order['metadata']?['extraFields'] as Map<String, dynamic>? ?? {};
+    final targetId = (order['targetId'] ?? '').toString().trim();
+    final rawExtraFields = order['extraFields'] is Map
+        ? order['extraFields'] as Map
+        : (order['providerPayload'] is Map &&
+                order['providerPayload']['extraFields'] is Map
+            ? order['providerPayload']['extraFields'] as Map
+            : (order['metadata'] is Map &&
+                    order['metadata']['extraFields'] is Map
+                ? order['metadata']['extraFields'] as Map
+                : const {}));
+    final extraFields = <String, dynamic>{};
+    rawExtraFields.forEach((k, v) {
+      final valStr = v?.toString().trim() ?? '';
+      if (k.toString().trim().isNotEmpty && valStr.isNotEmpty) {
+        extraFields[k.toString().trim()] = valStr;
+      }
+    });
 
     final priceCharged = (order['userPrice'] as num?)?.toDouble() ??
         (order['priceCharged'] as num?)?.toDouble() ??
@@ -1278,14 +1347,17 @@ class _AdminCustomOrdersPageState extends State<AdminCustomOrdersPage> {
           }()
         : '';
     final shortDate = createdAt.isNotEmpty ? createdAt.split(' ').first : '';
-    final shortId = orderId.length > 6
-        ? orderId.substring(orderId.length - 6).toUpperCase()
-        : orderId.toUpperCase();
+    final shortId = displayOrderId.length > 8
+        ? displayOrderId.substring(displayOrderId.length - 6).toUpperCase()
+        : displayOrderId.toUpperCase();
 
-    final adminNote =
-        (order['adminNote'] ?? order['executionData']?['adminNote'] ?? '')
-            .toString();
-    final failureReason = (order['failureReason'] ?? '').toString();
+    final adminNote = (order['adminNote'] ??
+            order['providerResponse']?['adminNote'] ??
+            order['executionData']?['adminNote'] ??
+            '')
+        .toString()
+        .trim();
+    final failureReason = (order['failureReason'] ?? '').toString().trim();
 
     Color statusColor;
     String statusText;
@@ -1575,10 +1647,19 @@ class _AdminCustomOrdersPageState extends State<AdminCustomOrdersPage> {
                                   _buildDetailRow(
                                     icon: Icons.tag_rounded,
                                     label: 'رقم العملية',
-                                    value: '#$orderId',
+                                    value: '#$displayOrderId',
                                     isMono: true,
-                                    onCopy: () =>
-                                        _copyToClipboard(orderId, 'رقم الطلب'),
+                                    onCopy: () => _copyToClipboard(
+                                        displayOrderId, 'رقم الطلب'),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  _buildDetailRow(
+                                    icon: Icons.inventory_2_outlined,
+                                    label: 'اسم المنتج',
+                                    value: quantity > 1
+                                        ? '$productName (×$quantity)'
+                                        : productName,
+                                    valueColor: const Color(0xFF38BDF8),
                                   ),
                                   const SizedBox(height: 7),
                                   _buildDetailRow(

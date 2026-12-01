@@ -29,15 +29,20 @@ class AdminProductArtworkWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = borderRadius ?? BorderRadius.circular(10);
+    final cleanUrl = imageUrl.trim();
+    final hasValidImage = cleanUrl.isNotEmpty &&
+        (cleanUrl.startsWith('http://') ||
+            cleanUrl.startsWith('https://') ||
+            cleanUrl.startsWith('data:'));
 
     return ClipRRect(
       borderRadius: radius,
       child: SizedBox(
         width: width,
         height: height,
-        child: imageUrl.isNotEmpty && (imageUrl.startsWith('http://') || imageUrl.startsWith('https://'))
+        child: hasValidImage
             ? AppNetworkImage(
-                imageUrl,
+                cleanUrl,
                 width: width,
                 height: height,
                 fit: BoxFit.cover,

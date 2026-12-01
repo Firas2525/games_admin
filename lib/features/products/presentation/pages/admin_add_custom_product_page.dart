@@ -62,6 +62,8 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
       TextEditingController(text: 'كوينز');
   final TextEditingController _unitsPerDollarController =
       TextEditingController(text: '1000');
+  final TextEditingController _costUnitsPerDollarController =
+      TextEditingController();
 
   String? _uploadedImageUrl;
   Uint8List? _localPreviewBytes;
@@ -154,6 +156,14 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
       }
       if (p['unitsPerDollar'] != null && (p['unitsPerDollar'] as num) > 0) {
         _unitsPerDollarController.text = p['unitsPerDollar'].toString();
+      }
+      final initCost = (p['originalPrice'] as num?)?.toDouble() ?? 0.0;
+      if (_isExchange && initCost > 0) {
+        final costUpd = 1.0 / initCost;
+        _costUnitsPerDollarController.text =
+            (costUpd - costUpd.roundToDouble()).abs() < 0.01
+                ? costUpd.round().toString()
+                : costUpd.toStringAsFixed(2);
       }
 
       final reqs = p['requiredFields'] as List? ?? [];
@@ -255,6 +265,7 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
     _descriptionController.dispose();
     _exchangeUnitNameController.dispose();
     _unitsPerDollarController.dispose();
+    _costUnitsPerDollarController.dispose();
     for (final f in _inputFields) {
       f.dispose();
     }
@@ -441,7 +452,9 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
     setState(() => _isSaving = true);
 
     try {
-      final effectiveCost = (_isExchange && cost <= 0 && unitsPerDollar > 0)
+      final rawCostText = _normalizeNumericInput(_originalPriceController.text);
+      final hasExplicitCost = rawCostText.isNotEmpty;
+      final effectiveCost = (_isExchange && !hasExplicitCost && unitsPerDollar > 0)
           ? (1.0 / unitsPerDollar)
           : cost;
       final effectivePrice = (_isExchange && price <= 0 && unitsPerDollar > 0)
@@ -1064,11 +1077,7 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
                 if (_isExchange) {
                   final upd = double.tryParse(_normalizeNumericInput(_unitsPerDollarController.text)) ?? 1000.0;
                   if (upd > 0) {
-                    final p = (1.0 / upd).toStringAsFixed(6);
-                    _priceController.text = p;
-                    if (_originalPriceController.text.trim().isEmpty) {
-                      _originalPriceController.text = p;
-                    }
+                    _priceController.text = (1.0 / upd).toStringAsFixed(6);
                   }
                 }
               });
@@ -1092,11 +1101,7 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
                         if (_isExchange) {
                           final upd = double.tryParse(_normalizeNumericInput(_unitsPerDollarController.text)) ?? 1000.0;
                           if (upd > 0) {
-                            final p = (1.0 / upd).toStringAsFixed(6);
-                            _priceController.text = p;
-                            if (_originalPriceController.text.trim().isEmpty) {
-                              _originalPriceController.text = p;
-                            }
+                            _priceController.text = (1.0 / upd).toStringAsFixed(6);
                           }
                         }
                       });
@@ -1259,23 +1264,54 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
                           setState(() {
                             final upd = double.tryParse(_normalizeNumericInput(v)) ?? 0.0;
                             if (upd > 0) {
-                              final p = (1.0 / upd).toStringAsFixed(6);
-                              _priceController.text = p;
-                              if (_originalPriceController.text.trim().isEmpty) {
-                                _originalPriceController.text = p;
-                              }
+                              _priceController.text = (1.0 / upd).toStringAsFixed(6);
                             }
                           });
                         },
                         validator: (v) {
                           if (!_isExchange) return null;
-                          final num = double.tryParse(v?.trim() ?? '');
+                          final num = double.tryParse(_normalizeNumericInput(v ?? ''));
                           if (num == null || num <= 0) return 'قيمة أكبر من 0';
                           return null;
                         },
                       ),
                     ],
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'سعر الشراء / التكلفة عليك (كل كم وحدة = 1 دولار \$) — لحساب صافي الربح',
+                  style: TextStyle(
+                    color: Color(0xFF34D399),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextFormField(
+                  controller: _costUnitsPerDollarController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  decoration: _inputDecoration(
+                    hint: 'مثال: إذا تبيع 155 وتشتري 160 أدخل 160 (أو اكتب التكلفة يدوياً أدناه)',
+                    icon: Icons.shopping_cart_checkout_rounded,
+                    suffixText: _exchangeUnitNameController.text.trim().isNotEmpty
+                        ? _exchangeUnitNameController.text.trim()
+                        : 'وحدة',
+                  ),
+                  onChanged: (v) {
+                    setState(() {
+                      final costUpd = double.tryParse(_normalizeNumericInput(v)) ?? 0.0;
+                      if (costUpd > 0) {
+                        _originalPriceController.text = (1.0 / costUpd).toStringAsFixed(6);
+                      }
+                    });
+                  },
                 ),
               ],
             ),
@@ -1325,10 +1361,27 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
   Widget _buildProfitPreviewBanner() {
     final profit = _profit;
     final pct = _profitPercentage;
-    final isPositive = profit >= 0;
-    final color =
-        isPositive ? const Color(0xFF10B981) : const Color(0xFFF43F5E);
+    final isNegative = profit < 0;
+    final isZero = profit == 0;
+    final color = isNegative
+        ? const Color(0xFFF43F5E)
+        : (isZero ? const Color(0xFFF59E0B) : const Color(0xFF10B981));
     final currencySymbol = _selectedCurrency == 'SYP' ? 'ل.س' : '\$';
+
+    String formatProfitVal(double v) {
+      if (_selectedCurrency == 'SYP') return v.toStringAsFixed(0);
+      final absV = v.abs();
+      if (absV > 0 && absV < 0.01) return v.toStringAsFixed(6);
+      if (absV > 0 && absV < 0.1) return v.toStringAsFixed(4);
+      return v.toStringAsFixed(2);
+    }
+
+    final upd = _isExchange
+        ? (double.tryParse(_normalizeNumericInput(_unitsPerDollarController.text)) ?? 0.0)
+        : 0.0;
+    final unitName = _exchangeUnitNameController.text.trim().isNotEmpty
+        ? _exchangeUnitNameController.text.trim()
+        : 'وحدة';
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1337,57 +1390,84 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(
-                isPositive
-                    ? Icons.trending_up_rounded
-                    : Icons.warning_amber_rounded,
-                color: color,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                isPositive ? 'صافي ربحك المتوقع بالطلب:' : 'تنبيه: السعر أقل من التكلفة!',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Text(
-                '${isPositive ? '+' : ''}${profit.toStringAsFixed(_selectedCurrency == 'SYP' ? 0 : 2)} $currencySymbol',
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13.5,
+              Expanded(
+                child: Row(
+                  children: [
+                    Icon(
+                      isNegative || isZero
+                          ? Icons.warning_amber_rounded
+                          : Icons.trending_up_rounded,
+                      color: color,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        isNegative
+                            ? 'تنبيه: السعر أقل من التكلفة!'
+                            : (isZero
+                                ? 'تنبيه: التكلفة تساوي سعر البيع (الربح 0)'
+                                : (_isExchange
+                                    ? 'صافي ربحك لكل 1 $unitName:'
+                                    : 'صافي ربحك المتوقع بالطلب:')),
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '${pct.toStringAsFixed(1)}%',
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+              Row(
+                children: [
+                  Text(
+                    '${!isNegative ? '+' : ''}${formatProfitVal(profit)} $currencySymbol',
+                    style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${pct.toStringAsFixed(1)}%',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
+          if (_isExchange && upd > 0 && profit > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              'صافي الربح لكل ${upd.toInt()} $unitName (ما يعادل 1\$): +${(profit * upd).toStringAsFixed(4)} $currencySymbol',
+              style: TextStyle(
+                color: color.withValues(alpha: 0.95),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ],
       ),
     );

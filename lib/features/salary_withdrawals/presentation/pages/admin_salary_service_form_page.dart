@@ -217,10 +217,31 @@ class _AdminSalaryServiceFormPageState
     return 'data:image/jpeg;base64,${base64Encode(bytes)}';
   }
 
-  Future<void> _submitForm() async {
-    if (_formKey.currentState?.validate() != true) return;
+  double? _parseNum(String? raw) {
+    if (raw == null) return null;
+    const arabic = '٠١٢٣٤٥٦٧٨٩';
+    const persian = '۰۱۲۳۴۵۶۷۸۹';
+    var normalized = raw.trim().replaceAll('٫', '.').replaceAll('،', '.').replaceAll(',', '');
+    for (int i = 0; i < 10; i++) {
+      normalized = normalized.replaceAll(arabic[i], '$i').replaceAll(persian[i], '$i');
+    }
+    return double.tryParse(normalized);
+  }
 
-    if (_pickedImageBytes == null &&
+  Future<void> _submitForm() async {
+    if (_formKey.currentState?.validate() != true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى مراجعة الحقول المطلوبة المحددة باللون الأحمر بالأعلى'),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    if (!_isEdit &&
+        _pickedImageBytes == null &&
         (_existingImageUrl == null || _existingImageUrl!.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -245,20 +266,17 @@ class _AdminSalaryServiceFormPageState
       if (mounted) setState(() => _isUploadingImage = false);
     }
 
-    final minQ = double.tryParse(_minCtrl.text.trim()) ?? 1.0;
-    final maxQ = double.tryParse(_maxCtrl.text.trim()) ?? 10000.0;
-    final coinsUnit = double.tryParse(_coinsPerUnitCtrl.text.trim()) ?? 1000.0;
-    final dollarsUnit = double.tryParse(_dollarsPerUnitCtrl.text.trim()) ?? 1.0;
-    final feePercentage =
-        double.tryParse(_feePercentageCtrl.text.trim()) ?? 0.0;
+    final minQ = _parseNum(_minCtrl.text) ?? 1.0;
+    final maxQ = _parseNum(_maxCtrl.text) ?? 10000.0;
+    final coinsUnit = _parseNum(_coinsPerUnitCtrl.text) ?? 1000.0;
+    final dollarsUnit = _parseNum(_dollarsPerUnitCtrl.text) ?? 1.0;
+    final feePercentage = _parseNum(_feePercentageCtrl.text) ?? 0.0;
     final unitName = _unitNameCtrl.text.trim().isNotEmpty
         ? _unitNameCtrl.text.trim()
         : 'كوينز';
 
     final validAdminFields = _adminReceivingFields
-        .where((f) =>
-            f.valueCtrl.text.trim().isNotEmpty ||
-            f.labelCtrl.text.trim().isNotEmpty)
+        .where((f) => f.valueCtrl.text.trim().isNotEmpty)
         .map((f) => {
               'label': f.labelCtrl.text.trim().isNotEmpty
                   ? f.labelCtrl.text.trim()
@@ -290,8 +308,9 @@ class _AdminSalaryServiceFormPageState
     try {
       final dio = sl<ApiClient>().dio;
       if (_isEdit) {
+        final serviceId = widget.service['_id'] ?? widget.service['id'];
         await dio.put(
-          '/salary-withdrawals/admin/services/${widget.service['_id']}',
+          '/salary-withdrawals/admin/services/$serviceId',
           data: body,
         );
       } else {
@@ -410,7 +429,7 @@ class _AdminSalaryServiceFormPageState
                         style: const TextStyle(color: Colors.white),
                         decoration: _inputDecoration('أقل كمية *', '1'),
                         validator: (val) {
-                          final numVal = double.tryParse(val?.trim() ?? '');
+                          final numVal = _parseNum(val);
                           if (numVal == null || numVal <= 0)
                             return 'أدخل رقماً صحيحاً';
                           return null;
@@ -425,7 +444,7 @@ class _AdminSalaryServiceFormPageState
                         style: const TextStyle(color: Colors.white),
                         decoration: _inputDecoration('أكبر كمية *', '10000'),
                         validator: (val) {
-                          final numVal = double.tryParse(val?.trim() ?? '');
+                          final numVal = _parseNum(val);
                           if (numVal == null || numVal <= 0)
                             return 'أدخل رقماً صحيحاً';
                           return null;
@@ -752,7 +771,7 @@ class _AdminSalaryServiceFormPageState
                   style: const TextStyle(color: Colors.white),
                   decoration: _inputDecoration('كمية $uName', 'مثال: 1000'),
                   validator: (val) {
-                    final v = double.tryParse(val?.trim() ?? '');
+                    final v = _parseNum(val);
                     if (v == null || v <= 0) return 'أدخل كمية صحيحة';
                     return null;
                   },
@@ -783,7 +802,7 @@ class _AdminSalaryServiceFormPageState
                     'مثال: 1.0',
                   ),
                   validator: (val) {
-                    final v = double.tryParse(val?.trim() ?? '');
+                    final v = _parseNum(val);
                     if (v == null || v <= 0) return 'أدخل قيمة صالحة';
                     return null;
                   },
@@ -809,7 +828,7 @@ class _AdminSalaryServiceFormPageState
             ),
             validator: (val) {
               if (val != null && val.trim().isNotEmpty) {
-                final v = double.tryParse(val.trim());
+                final v = _parseNum(val);
                 if (v == null || v < 0 || v > 100)
                   return 'النسبة يجب أن تكون بين 0 و 100';
               }
@@ -1173,7 +1192,8 @@ class _AdminSalaryServiceFormPageState
                       icon: Icons.title_rounded,
                     ),
                     validator: (val) {
-                      if (index == 0 && (val == null || val.trim().isEmpty)) {
+                      if (field.valueCtrl.text.trim().isNotEmpty &&
+                          (val == null || val.trim().isEmpty)) {
                         return 'يرجى كتابة عنوان لطريقة الاستلام';
                       }
                       return null;
@@ -1188,12 +1208,12 @@ class _AdminSalaryServiceFormPageState
                       fontSize: 13,
                     ),
                     decoration: _inputDecoration(
-                      'الآيدي / الرابط / العنوان / الحساب *',
+                      'الآيدي / الرابط / العنوان / الحساب',
                       'مثال: 0x71C... أو https://... أو اسم الحساب أو 987654321',
                       icon: Icons.copy_rounded,
                     ),
                     validator: (val) {
-                      if (index == 0 && (val == null || val.trim().isEmpty)) {
+                      if (!_isEdit && index == 0 && (val == null || val.trim().isEmpty)) {
                         return 'يرجى إدخال عنوان أو رقم الحساب للاستلام';
                       }
                       return null;

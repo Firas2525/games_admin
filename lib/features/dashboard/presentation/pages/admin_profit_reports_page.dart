@@ -4,7 +4,9 @@ import '../../../../core/network/api_client.dart';
 import '../../../../core/services/service_locator.dart';
 
 class AdminProfitReportsPage extends StatefulWidget {
-  const AdminProfitReportsPage({super.key});
+  final String initialPeriod;
+
+  const AdminProfitReportsPage({super.key, this.initialPeriod = 'monthly'});
 
   @override
   State<AdminProfitReportsPage> createState() => _AdminProfitReportsPageState();
@@ -14,7 +16,7 @@ class _AdminProfitReportsPageState extends State<AdminProfitReportsPage> {
   bool _isLoading = true;
   String? _errorMessage;
 
-  String _selectedPeriod = 'monthly'; // 'weekly', 'monthly', 'yearly', 'all', 'custom'
+  late String _selectedPeriod; // 'today', 'weekly', 'monthly', 'yearly', 'all', 'custom'
   DateTime? _customStartDate;
   DateTime? _customEndDate;
   String _selectedCurrency = 'USD'; // 'USD' or 'SYP'
@@ -32,6 +34,7 @@ class _AdminProfitReportsPageState extends State<AdminProfitReportsPage> {
   int? _selectedTimelineIndex;
 
   final List<Map<String, String>> _periodOptions = [
+    {'key': 'today', 'label': 'اليوم', 'icon': '☀️'},
     {'key': 'weekly', 'label': 'أسبوعي (7 أيام)', 'icon': '🗓️'},
     {'key': 'monthly', 'label': 'شهري (30 يوم)', 'icon': '📊'},
     {'key': 'yearly', 'label': 'سنوي (هذا العام)', 'icon': '📈'},
@@ -46,6 +49,7 @@ class _AdminProfitReportsPageState extends State<AdminProfitReportsPage> {
   @override
   void initState() {
     super.initState();
+    _selectedPeriod = widget.initialPeriod;
     _fetchReports();
   }
 

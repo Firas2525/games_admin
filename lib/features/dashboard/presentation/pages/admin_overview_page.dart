@@ -50,6 +50,29 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
   double _exchangeRateBuy = 15000.0;
   double _exchangeRateSell = 15000.0;
 
+  // Authoritative profit summary from /orders/admin/profit-reports (USD & SYP)
+  String _selectedProfitPeriod = 'today'; // 'today', 'weekly', 'monthly', 'all'
+  bool _isLoadingProfitSummary = false;
+  double _profitUsd = 0.0;
+  double _profitSyp = 0.0;
+  int _profitOrdersUsd = 0;
+  int _profitOrdersSyp = 0;
+
+  static const List<Map<String, String>> _profitPeriods = [
+    {'key': 'today', 'label': 'اليوم', 'sub': 'أرباح اليوم'},
+    {'key': 'weekly', 'label': '7 أيام', 'sub': 'آخر 7 أيام'},
+    {'key': 'monthly', 'label': '30 يوم', 'sub': 'آخر 30 يوم'},
+    {'key': 'all', 'label': 'الكل', 'sub': 'الإجمالي الكلي'},
+  ];
+
+  String get _selectedProfitSubLabel {
+    final match = _profitPeriods.firstWhere(
+      (p) => p['key'] == _selectedProfitPeriod,
+      orElse: () => _profitPeriods.first,
+    );
+    return match['sub'] ?? 'أرباح اليوم';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -59,9 +82,41 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
   void _refreshAll() {
     _fetchLiveCatalogStats();
     _fetchSettings();
+    _fetchProfitSummary();
     context.read<AdminProductsBloc>().add(LoadAdminProductsEvent());
     context.read<AdminUsersBloc>().add(LoadUsersEvent());
     context.read<TransactionsBloc>().add(LoadTransactionsEvent());
+  }
+
+  Future<void> _fetchProfitSummary([String? periodOverride]) async {
+    final targetPeriod = periodOverride ?? _selectedProfitPeriod;
+    if (mounted) {
+      setState(() {
+        _selectedProfitPeriod = targetPeriod;
+        _isLoadingProfitSummary = true;
+      });
+    }
+    try {
+      final res = await sl<ApiClient>().get(
+        '/orders/admin/profit-reports',
+        queryParameters: {'period': targetPeriod},
+      );
+      if (res.data != null && res.data['data'] != null && mounted) {
+        final data = res.data['data'] as Map<String, dynamic>;
+        final summary = data['summary'] as Map<String, dynamic>? ?? {};
+        setState(() {
+          _profitUsd = (summary['totalProfitUsd'] as num?)?.toDouble() ?? 0.0;
+          _profitSyp = (summary['totalProfitSyp'] as num?)?.toDouble() ?? 0.0;
+          _profitOrdersUsd = (summary['ordersCountUsd'] as num?)?.toInt() ?? 0;
+          _profitOrdersSyp = (summary['ordersCountSyp'] as num?)?.toInt() ?? 0;
+          _isLoadingProfitSummary = false;
+        });
+      } else if (mounted) {
+        setState(() => _isLoadingProfitSummary = false);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoadingProfitSummary = false);
+    }
   }
 
   Future<void> _fetchSettings() async {
@@ -439,25 +494,10 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                 int totalTransactions = 0;
                 double depositsUsd = 0.0;
                 double depositsSyp = 0.0;
-                double rawProfitsUsd = 0.0;
-                double rawProfitsSyp = 0.0;
 
                 if (txState is TransactionsLoaded) {
                   totalTransactions = txState.transactions.length;
                   for (final t in txState.transactions) {
-                    if (t.isPurchase) {
-                      if (t.isSyp) {
-                        rawProfitsSyp += t.profit;
-                      } else {
-                        rawProfitsUsd += t.profit;
-                      }
-                    } else if (t.isRefund) {
-                      if (t.isSyp) {
-                        rawProfitsSyp -= t.profit;
-                      } else {
-                        rawProfitsUsd -= t.profit;
-                      }
-                    }
                     if (t.isDeposit) {
                       if (t.isSyp) {
                         depositsSyp += t.amount;
@@ -467,89 +507,186 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                     }
                   }
                 }
-                final double totalProfitsUsd = rawProfitsUsd > 0 ? rawProfitsUsd : 0.0;
-                final double totalProfitsSyp = rawProfitsSyp > 0 ? rawProfitsSyp : 0.0;
+                final double totalProfitsUsd = _profitUsd > 0 ? _profitUsd : 0.0;
+                final double totalProfitsSyp = _profitSyp > 0 ? _profitSyp : 0.0;
 
-                return LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isWide = constraints.maxWidth > 580;
-                    return GridView.count(
-                      crossAxisCount: isWide ? 3 : 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: isWide ? 1.4 : 1.25,
-                      children: [
-                        _buildKpiCard(
-                          title: 'صافي الربح دولار (USD)',
-                          value: txState is TransactionsLoading ? '...' : '+\$${totalProfitsUsd.toStringAsFixed(2)}',
-                          subtext: 'صافي أرباح مبيعات الدولار',
-                          icon: Icons.trending_up_rounded,
-                          valueColor: const Color(0xFF34D399),
-                          accentColor: const Color(0xFF10B981),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const AdminProfitReportsPage()),
-                            );
-                          },
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Quick Profit Period Selector (USD & SYP)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F172A),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.25),
                         ),
-                        _buildKpiCard(
-                          title: 'صافي الربح سوري (SYP)',
-                          value: txState is TransactionsLoading ? '...' : '+${totalProfitsSyp.toStringAsFixed(0)} ل.س',
-                          subtext: 'صافي أرباح مبيعات السوري',
-                          icon: Icons.insights_rounded,
-                          valueColor: const Color(0xFF2DD4BF),
-                          accentColor: const Color(0xFF14B8A6),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const AdminProfitReportsPage()),
-                            );
-                          },
-                        ),
-                        _buildKpiCard(
-                          title: 'أموال الدولار (USD)',
-                          value: userState is AdminUsersLoading ? '...' : '\$${balanceUsd.toStringAsFixed(1)}',
-                          subtext: 'إيداعات: \$${depositsUsd.toStringAsFixed(0)} • $countUsdUsers حساب',
-                          icon: Icons.monetization_on_rounded,
-                          valueColor: const Color(0xFF7DD3FC),
-                          accentColor: const Color(0xFF0EA5E9),
-                          onTap: () => widget.onNavigateTab(3),
-                        ),
-                        _buildKpiCard(
-                          title: 'أموال السوري (SYP)',
-                          value: userState is AdminUsersLoading ? '...' : '${balanceSyp.toStringAsFixed(0)} ل.س',
-                          subtext: 'إيداعات: ${depositsSyp.toStringAsFixed(0)} ل.س • $countSypUsers حساب',
-                          icon: Icons.account_balance_wallet_rounded,
-                          valueColor: const Color(0xFFA5B4FC),
-                          accentColor: const Color(0xFF6366F1),
-                          onTap: () => widget.onNavigateTab(3),
-                        ),
-                        _buildKpiCard(
-                          title: 'المستخدمين والمحافظ',
-                          value: userState is AdminUsersLoading ? '...' : '$totalUsers',
-                          subtext: '$countUsdUsers دولار • $countSypUsers سوري',
-                          icon: Icons.people_alt_rounded,
-                          valueColor: const Color(0xFFD8B4FE),
-                          accentColor: const Color(0xFF8B5CF6),
-                          onTap: () => widget.onNavigateTab(3),
-                        ),
-                        _buildKpiCard(
-                          title: 'المستودع والعمليات',
-                          value: totalProducts > 0
-                              ? '$totalProducts منتج'
-                              : (_isLoadingStats || prodState is AdminProductsLoading ? '...' : '0'),
-                          subtext: '$totalTransactions عملية • $activeInApp نشط',
-                          icon: Icons.inventory_2_rounded,
-                          valueColor: const Color(0xFF67E8F9),
-                          accentColor: const Color(0xFF06B6D4),
-                          onTap: () => widget.onNavigateTab(1),
-                        ),
-                      ],
-                    );
-                  },
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.date_range_rounded,
+                            size: 15,
+                            color: Color(0xFF34D399),
+                          ),
+                          const SizedBox(width: 6),
+                          const Text(
+                            'فترة الربح:',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: _profitPeriods.map((p) {
+                                  final key = p['key']!;
+                                  final label = p['label']!;
+                                  final isSelected = _selectedProfitPeriod == key;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(8),
+                                      onTap: _isLoadingProfitSummary
+                                          ? null
+                                          : () => _fetchProfitSummary(key),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 160),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? const Color(0xFF10B981)
+                                              : Colors.white.withValues(alpha: 0.06),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? const Color(0xFF34D399)
+                                                : Colors.white.withValues(alpha: 0.08),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          label,
+                                          style: TextStyle(
+                                            color: isSelected ? Colors.white : Colors.white70,
+                                            fontSize: 11,
+                                            fontWeight: isSelected
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth > 580;
+                        return GridView.count(
+                          crossAxisCount: isWide ? 3 : 2,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          childAspectRatio: isWide ? 1.4 : 1.25,
+                          children: [
+                            _buildKpiCard(
+                              title: 'صافي الربح دولار (USD)',
+                              value: _isLoadingProfitSummary
+                                  ? '...'
+                                  : '+\$${totalProfitsUsd.toStringAsFixed(2)}',
+                              subtext: '$_selectedProfitSubLabel • $_profitOrdersUsd طلب مكتمل',
+                              icon: Icons.trending_up_rounded,
+                              valueColor: const Color(0xFF34D399),
+                              accentColor: const Color(0xFF10B981),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AdminProfitReportsPage(
+                                      initialPeriod: _selectedProfitPeriod,
+                                    ),
+                                  ),
+                                ).then((_) => _fetchProfitSummary());
+                              },
+                            ),
+                            _buildKpiCard(
+                              title: 'صافي الربح سوري (SYP)',
+                              value: _isLoadingProfitSummary
+                                  ? '...'
+                                  : '+${totalProfitsSyp.toStringAsFixed(0)} ل.س',
+                              subtext: '$_selectedProfitSubLabel • $_profitOrdersSyp طلب مكتمل',
+                              icon: Icons.insights_rounded,
+                              valueColor: const Color(0xFF2DD4BF),
+                              accentColor: const Color(0xFF14B8A6),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AdminProfitReportsPage(
+                                      initialPeriod: _selectedProfitPeriod,
+                                    ),
+                                  ),
+                                ).then((_) => _fetchProfitSummary());
+                              },
+                            ),
+                            _buildKpiCard(
+                              title: 'أموال الدولار (USD)',
+                              value: userState is AdminUsersLoading ? '...' : '\$${balanceUsd.toStringAsFixed(1)}',
+                              subtext: 'إيداعات: \$${depositsUsd.toStringAsFixed(0)} • $countUsdUsers حساب',
+                              icon: Icons.monetization_on_rounded,
+                              valueColor: const Color(0xFF7DD3FC),
+                              accentColor: const Color(0xFF0EA5E9),
+                              onTap: () => widget.onNavigateTab(3),
+                            ),
+                            _buildKpiCard(
+                              title: 'أموال السوري (SYP)',
+                              value: userState is AdminUsersLoading ? '...' : '${balanceSyp.toStringAsFixed(0)} ل.س',
+                              subtext: 'إيداعات: ${depositsSyp.toStringAsFixed(0)} ل.س • $countSypUsers حساب',
+                              icon: Icons.account_balance_wallet_rounded,
+                              valueColor: const Color(0xFFA5B4FC),
+                              accentColor: const Color(0xFF6366F1),
+                              onTap: () => widget.onNavigateTab(3),
+                            ),
+                            _buildKpiCard(
+                              title: 'المستخدمين والمحافظ',
+                              value: userState is AdminUsersLoading ? '...' : '$totalUsers',
+                              subtext: '$countUsdUsers دولار • $countSypUsers سوري',
+                              icon: Icons.people_alt_rounded,
+                              valueColor: const Color(0xFFD8B4FE),
+                              accentColor: const Color(0xFF8B5CF6),
+                              onTap: () => widget.onNavigateTab(3),
+                            ),
+                            _buildKpiCard(
+                              title: 'المستودع والعمليات',
+                              value: totalProducts > 0
+                                  ? '$totalProducts منتج'
+                                  : (_isLoadingStats || prodState is AdminProductsLoading ? '...' : '0'),
+                              subtext: '$totalTransactions عملية • $activeInApp نشط',
+                              icon: Icons.inventory_2_rounded,
+                              valueColor: const Color(0xFF67E8F9),
+                              accentColor: const Color(0xFF06B6D4),
+                              onTap: () => widget.onNavigateTab(1),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 );
               },
             );

@@ -1307,7 +1307,11 @@ class _AdminCustomOrdersPageState extends State<AdminCustomOrdersPage> {
             prod?['mainCategory']?.toString() ??
             'games';
     final productImg = _resolveProductImage(order);
-    final quantity = (order['quantity'] as num?)?.toInt() ?? 1;
+    final double rawQty = (order['quantity'] as num?)?.toDouble() ?? 1.0;
+    final String quantityLabel = (rawQty - rawQty.roundToDouble()).abs() < 1e-6
+        ? rawQty.round().toString()
+        : rawQty.toStringAsFixed(6).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+    final double quantity = rawQty;
 
     final targetId = (order['targetId'] ?? '').toString().trim();
     final rawExtraFields = order['extraFields'] is Map
@@ -1665,8 +1669,8 @@ class _AdminCustomOrdersPageState extends State<AdminCustomOrdersPage> {
                                   _buildDetailRow(
                                     icon: Icons.inventory_2_outlined,
                                     label: 'اسم المنتج',
-                                    value: quantity > 1
-                                        ? '$productName (×$quantity)'
+                                    value: quantity != 1
+                                        ? '$productName (×$quantityLabel)'
                                         : productName,
                                     valueColor: const Color(0xFF38BDF8),
                                   ),

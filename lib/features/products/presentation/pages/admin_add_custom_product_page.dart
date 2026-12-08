@@ -410,14 +410,14 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
       return;
     }
 
-    final minCount = int.tryParse(_normalizeNumericInput(_minQuantityController.text)) ?? 1;
+    final minCount = double.tryParse(_normalizeNumericInput(_minQuantityController.text)) ?? 1.0;
     final maxCount =
-        int.tryParse(_normalizeNumericInput(_maxQuantityController.text)) ?? minCount;
+        double.tryParse(_normalizeNumericInput(_maxQuantityController.text)) ?? minCount;
 
-    if (minCount < 1) {
+    if (minCount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('أقل كمية يجب أن تكون 1 على الأقل'),
+          content: Text('أقل كمية يجب أن تكون أكبر من الصفر'),
           backgroundColor: Color(0xFFF43F5E),
           behavior: SnackBarBehavior.floating,
         ),
@@ -1972,7 +1972,8 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
                               const SizedBox(height: 6),
                               TextFormField(
                                 controller: _minQuantityController,
-                                keyboardType: TextInputType.number,
+                                keyboardType: const TextInputType.numberWithOptions(
+                                    decimal: true),
                                 style: const TextStyle(
                                     color: Colors.white, fontSize: 13),
                                 decoration: _inputDecoration(
@@ -1999,7 +2000,8 @@ class _AdminAddCustomProductPageState extends State<AdminAddCustomProductPage> {
                               const SizedBox(height: 6),
                               TextFormField(
                                 controller: _maxQuantityController,
-                                keyboardType: TextInputType.number,
+                                keyboardType: const TextInputType.numberWithOptions(
+                                    decimal: true),
                                 style: const TextStyle(
                                     color: Colors.white, fontSize: 13),
                                 decoration: _inputDecoration(

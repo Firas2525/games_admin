@@ -13,6 +13,7 @@ import 'package:games_admin/features/deposits/presentation/pages/admin_deposits_
 import 'package:games_admin/features/deposits/presentation/pages/admin_deposit_methods_page.dart';
 import 'package:games_admin/features/salary_withdrawals/presentation/pages/admin_salary_withdrawals_page.dart';
 import 'package:games_admin/features/verification/presentation/pages/admin_verification_requests_page.dart';
+import 'package:games_admin/features/api_access/presentation/pages/admin_api_requests_page.dart';
 import 'package:games_admin/features/users/presentation/pages/admin_levels_page.dart';
 import 'package:games_admin/features/competitions/presentation/pages/admin_competitions_page.dart';
 import 'package:games_admin/features/categories/presentation/pages/admin_categories_page.dart';
@@ -312,6 +313,22 @@ class AdminDrawer extends StatelessWidget {
                         context,
                         MaterialPageRoute(
                           builder: (_) => const AdminVerificationRequestsPage(),
+                        ),
+                      );
+                    },
+                  ),
+
+                  // Developer / Partner API Requests (طلبات الـ API والربط البرمجي)
+                  _buildActionItem(
+                    icon: Icons.api_rounded,
+                    iconColor: const Color(0xFF06B6D4),
+                    title: 'طلبات الـ API والربط البرمجي',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const AdminApiRequestsPage(),
                         ),
                       );
                     },

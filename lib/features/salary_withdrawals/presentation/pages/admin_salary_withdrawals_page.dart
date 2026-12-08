@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/services/service_locator.dart';
 import 'admin_salary_service_form_page.dart';
+import 'admin_salary_external_method_form_page.dart';
 
 class AdminSalaryWithdrawalsPage extends StatefulWidget {
   const AdminSalaryWithdrawalsPage({super.key});
@@ -26,15 +27,21 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
   // Services state
   bool _isLoadingServices = false;
   List<dynamic> _services = [];
+
+  // External payout methods state
+  bool _isLoadingExternalMethods = false;
+  List<dynamic> _externalMethods = [];
+
   double _exchangeRateUsdToSyp = 15000.0;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _loadExchangeRate();
     _loadRequests();
     _loadServices();
+    _loadExternalMethods();
   }
 
   Future<void> _loadExchangeRate() async {
@@ -115,6 +122,31 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
       }
     } finally {
       if (mounted) setState(() => _isLoadingServices = false);
+    }
+  }
+
+  Future<void> _loadExternalMethods() async {
+    setState(() => _isLoadingExternalMethods = true);
+    try {
+      final dio = sl<ApiClient>().dio;
+      final res = await dio.get('/salary-withdrawals/admin/external-methods');
+      if (!mounted) return;
+      if (res.data != null && res.data['data'] is List) {
+        setState(() {
+          _externalMethods = res.data['data'];
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('فشل تحميل طرق السحب الخارجي: $e'),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoadingExternalMethods = false);
     }
   }
 
@@ -216,6 +248,12 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
     final qty = req['quantity'] ?? 0;
     final isDollars = req['withdrawalType'] == 'dollars';
     final calcDollars = (req['calculatedDollars'] as num?)?.toDouble() ?? (isDollars ? (qty as num).toDouble() : 0.0);
+    final isExternal = req['payoutDestination'] == 'external';
+    final extMethodName = (req['externalMethodName'] ?? '').toString();
+    final rawExtFields = req['externalFieldsData'];
+    final extFields = rawExtFields is Map
+        ? Map<String, dynamic>.from(rawExtFields)
+        : <String, dynamic>{};
 
     showDialog(
       context: context,
@@ -224,82 +262,150 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
         child: AlertDialog(
           backgroundColor: const Color(0xFF131F35),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.check_circle_outline, color: Color(0xFF10B981)),
-              SizedBox(width: 8),
-              Text('الموافقة على طلب السحب وإيداع الرصيد', style: TextStyle(color: Colors.white, fontSize: 15)),
+              Icon(
+                isExternal ? Icons.outbox_rounded : Icons.check_circle_outline,
+                color: isExternal ? const Color(0xFFA855F7) : const Color(0xFF10B981),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  isExternal
+                      ? 'الموافقة وتنفيذ السحب الخارجي'
+                      : 'الموافقة على طلب السحب وإيداع الرصيد',
+                  style: const TextStyle(color: Colors.white, fontSize: 15),
+                ),
+              ),
             ],
           ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'تأكيد قبول طلب سحب $qty ${req['unitName'] ?? (isDollars ? "دولار" : "كوينز")} لتطبيق ${req['serviceName']} لصالح ${req['userName']}؟',
-                style: const TextStyle(color: Colors.white70, fontSize: 13.5),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'تأكيد قبول طلب سحب $qty ${req['unitName'] ?? (isDollars ? "دولار" : "كوينز")} لتطبيق ${req['serviceName']} لصالح ${req['userName']}؟',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13.5),
                 ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.monetization_on_rounded, color: Color(0xFF10B981), size: 22),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'المبلغ الصافي الذي سيتم إيداعه في محفظة المستخدم:',
-                            style: TextStyle(color: Colors.white60, fontSize: 11),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            req['creditedCurrency'] == 'SYP'
-                                ? '${req['creditedAmount'] ?? ''} ل.س (\$${calcDollars.toStringAsFixed(2)} USD)'
-                                : '\$${calcDollars.toStringAsFixed(2)} USD',
-                            style: const TextStyle(
-                              color: Color(0xFF10B981),
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          if (req['feePercentage'] != null && (req['feePercentage'] as num) > 0)
-                            Text(
-                              'بعد خصم عمولة ${req['feePercentage']}% (-${((req['feeDollars'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(2)}\$)',
-                              style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 10.5),
-                            ),
-                        ],
+                if (isExternal) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF8B5CF6).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFF8B5CF6).withValues(alpha: 0.45),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: noteController,
-                maxLines: 2,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'ملاحظة إدارية اختيارية (رقم التحويل / إشعار)',
-                  labelStyle: const TextStyle(color: Colors.white60),
-                  hintText: 'مثال: تم التحويل بنجاح، رقم الإشعار 49281...',
-                  hintStyle: const TextStyle(color: Colors.white24, fontSize: 13),
-                  filled: true,
-                  fillColor: const Color(0xFF0F172A),
-                  border: OutlineInputBorder(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.outbox_rounded, color: Color(0xFFA855F7), size: 17),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'سحب خارج التطبيق عبر: ${extMethodName.isNotEmpty ? extMethodName : 'طريقة خارجية'}',
+                                style: const TextStyle(
+                                  color: Color(0xFFC084FC),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'ملاحظة: لن يُضاف هذا المبلغ إلى رصيد المستخدم داخل التطبيق بعد القبول.',
+                          style: TextStyle(color: Colors.white70, fontSize: 11),
+                        ),
+                        if (extFields.isNotEmpty) ...[
+                          const Divider(color: Colors.white12, height: 12),
+                          for (final entry in extFields.entries)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 3),
+                              child: Text(
+                                '${entry.key}: ${entry.value}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.monetization_on_rounded, color: Color(0xFF10B981), size: 22),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isExternal
+                                  ? 'صافي المبلغ المستحق للتحويل الخارجي:'
+                                  : 'المبلغ الصافي الذي سيتم إيداعه في محفظة المستخدم:',
+                              style: const TextStyle(color: Colors.white60, fontSize: 11),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              req['creditedCurrency'] == 'SYP'
+                                  ? '${req['creditedAmount'] ?? ''} ل.س (\$${calcDollars.toStringAsFixed(2)} USD)'
+                                  : '\$${calcDollars.toStringAsFixed(2)} USD',
+                              style: const TextStyle(
+                                color: Color(0xFF10B981),
+                                fontSize: 16,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            if (req['feePercentage'] != null && (req['feePercentage'] as num) > 0)
+                              Text(
+                                'بعد خصم عمولة ${req['feePercentage']}% (-${((req['feeDollars'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(2)}\$)',
+                                style: const TextStyle(color: Color(0xFFF59E0B), fontSize: 10.5),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 14),
+                TextField(
+                  controller: noteController,
+                  maxLines: 2,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    labelText: 'ملاحظة إدارية اختيارية (رقم التحويل / إشعار)',
+                    labelStyle: const TextStyle(color: Colors.white60),
+                    hintText: 'مثال: تم التحويل بنجاح، رقم الإشعار 49281...',
+                    hintStyle: const TextStyle(color: Colors.white24, fontSize: 13),
+                    filled: true,
+                    fillColor: const Color(0xFF0F172A),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -308,7 +414,7 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF10B981),
+                backgroundColor: isExternal ? const Color(0xFF8B5CF6) : const Color(0xFF10B981),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -316,12 +422,102 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
                 Navigator.pop(ctx);
                 _updateRequestStatus(req['_id'], 'approved', notes: noteController.text.trim());
               },
-              child: const Text('تأكيد القبول وإيداع الرصيد 💵'),
+              child: Text(
+                isExternal ? 'تأكيد السحب الخارجي ✅' : 'تأكيد القبول وإيداع الرصيد 💵',
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _openExternalMethodForm({dynamic method}) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminSalaryExternalMethodFormPage(method: method),
+      ),
+    );
+    if (result == true) {
+      _loadExternalMethods();
+    }
+  }
+
+  Future<void> _toggleExternalMethodActive(dynamic method) async {
+    final newVal = method['isActive'] != true;
+    setState(() => method['isActive'] = newVal);
+    try {
+      final dio = sl<ApiClient>().dio;
+      await dio.put(
+        '/salary-withdrawals/admin/external-methods/${method['_id']}',
+        data: {'isActive': newVal},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(newVal ? 'تم تفعيل طريقة السحب' : 'تم تعطيل طريقة السحب'),
+            backgroundColor: newVal ? _kGreen : Colors.grey.shade700,
+            duration: const Duration(seconds: 1),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => method['isActive'] = !newVal);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('فشل تغيير الحالة: $e'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteExternalMethod(dynamic method) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF131F35),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: const Text('حذف طريقة السحب الخارجي', style: TextStyle(color: Colors.white)),
+          content: Text(
+            'هل أنت متأكد من حذف "${method['name']}" نهائياً؟',
+            style: const TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء', style: TextStyle(color: Colors.white60)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('حذف', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        final dio = sl<ApiClient>().dio;
+        await dio.delete('/salary-withdrawals/admin/external-methods/${method['_id']}');
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('تم الحذف بنجاح'), backgroundColor: Colors.green),
+          );
+          _loadExternalMethods();
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('فشل الحذف: $e'), backgroundColor: Colors.redAccent),
+          );
+        }
+      }
+    }
   }
 
   Future<void> _openServiceForm({dynamic service}) async {
@@ -655,6 +851,7 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
               onPressed: () {
                 _loadRequests();
                 _loadServices();
+                _loadExternalMethods();
               },
             ),
             const SizedBox(width: 8),
@@ -679,11 +876,12 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
                 ),
                 labelColor: Colors.white,
                 unselectedLabelColor: Colors.white60,
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
-                unselectedLabelStyle: const TextStyle(fontSize: 12.5),
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                unselectedLabelStyle: const TextStyle(fontSize: 11),
                 tabs: [
-                  Tab(height: 36, text: 'طلبات السحب (${_requests.length})'),
-                  Tab(height: 36, text: 'تطبيقات السحب (${_services.length})'),
+                  Tab(height: 36, text: 'الطلبات (${_requests.length})'),
+                  Tab(height: 36, text: 'التطبيقات (${_services.length})'),
+                  Tab(height: 36, text: 'سحب خارجي (${_externalMethods.length})'),
                 ],
               ),
             ),
@@ -694,6 +892,7 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
           children: [
             _buildRequestsTab(),
             _buildServicesTab(),
+            _buildExternalMethodsTab(),
           ],
         ),
       ),
@@ -964,6 +1163,11 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
     final fieldsData = req['fieldsData'];
     final Map<String, dynamic> customFields =
         (fieldsData is Map) ? Map<String, dynamic>.from(fieldsData) : {};
+    final isExternal = req['payoutDestination'] == 'external';
+    final extMethodName = (req['externalMethodName'] ?? '').toString();
+    final rawExtFields = req['externalFieldsData'];
+    final Map<String, dynamic> extFields =
+        (rawExtFields is Map) ? Map<String, dynamic>.from(rawExtFields) : {};
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -1055,6 +1259,24 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
                                     style: TextStyle(color: statusColor, fontSize: 9.5, fontWeight: FontWeight.bold),
                                   ),
                                 ),
+                                if (isExternal) ...[
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF8B5CF6).withValues(alpha: 0.18),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      extMethodName.isNotEmpty ? 'خارجي: $extMethodName' : 'خارج التطبيق',
+                                      style: const TextStyle(
+                                        color: Color(0xFFC084FC),
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                             const SizedBox(height: 3),
@@ -1188,19 +1410,76 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
                               copyValue: req['adminReceiverId'].toString(),
                             ),
                           ],
-                          if (req['isCredited'] == true) ...[
+                          _buildDetailRow(
+                            'وجهة السحب',
+                            isExternal
+                                ? 'سحب خارج التطبيق (${extMethodName.isNotEmpty ? extMethodName : 'طريقة خارجية'})'
+                                : 'إيداع لرصيد المحفظة داخل التطبيق',
+                            valueColor: isExternal ? const Color(0xFFC084FC) : _kAccent,
+                            isBold: true,
+                          ),
+                          const SizedBox(height: 7),
+                          if (isExternal && status == 'approved') ...[
+                            _buildDetailRow(
+                              'حالة الرصيد',
+                              'تم تأكيد التحويل الخارجي (دون إضافة للرصيد)',
+                              valueColor: const Color(0xFFC084FC),
+                            ),
                             const SizedBox(height: 7),
+                          ] else if (req['isCredited'] == true) ...[
                             _buildDetailRow(
                               'حالة الإيداع',
                               'تم إيداع ${req['creditedAmount'] ?? ''} ${req['creditedCurrency'] ?? 'USD'} في المحفظة',
                               valueColor: _kGreen,
                             ),
+                            const SizedBox(height: 7),
                           ],
-                          const SizedBox(height: 7),
                           _buildDetailRow('تاريخ الطلب', _formatDate(req['createdAt'])),
                         ],
                       ),
                     ),
+
+                    if (isExternal) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.35)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.outbox_rounded, size: 14, color: Color(0xFFC084FC)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'بيانات استلام السحب الخارجي (${extMethodName.isNotEmpty ? extMethodName : 'خارج التطبيق'})',
+                                    style: const TextStyle(
+                                      color: Color(0xFFC084FC),
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (extFields.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              ...extFields.entries.map(
+                                (e) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 5),
+                                  child: _buildCopyableFieldRow(e.key, '${e.value}'),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
 
                     if (customFields.isNotEmpty) ...[
                       const SizedBox(height: 8),
@@ -1825,6 +2104,241 @@ class _AdminSalaryWithdrawalsPageState extends State<AdminSalaryWithdrawalsPage>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ===================== External Payout Methods Tab =====================
+
+  Widget _buildExternalMethodsTab() {
+    final activeCount = _externalMethods.where((m) => m['isActive'] == true).length;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          child: Row(
+            children: [
+              _buildKpiCard(title: 'كل الطرق', value: '${_externalMethods.length}', icon: Icons.outbox_rounded, color: const Color(0xFF8B5CF6)),
+              const SizedBox(width: 8),
+              _buildKpiCard(title: 'مفعلة', value: '$activeCount', icon: Icons.toggle_on_rounded, color: _kGreen),
+              const SizedBox(width: 8),
+              _buildKpiCard(
+                title: 'معطلة',
+                value: '${_externalMethods.length - activeCount}',
+                icon: Icons.toggle_off_rounded,
+                color: const Color(0xFF94A3B8),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _openExternalMethodForm(),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF6D28D9)]),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF8B5CF6).withValues(alpha: 0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_circle_outline_rounded, color: Colors.white, size: 19),
+                  SizedBox(width: 8),
+                  Text(
+                    'إضافة طريقة سحب خارجي جديدة',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _isLoadingExternalMethods && _externalMethods.isEmpty
+              ? const Center(child: CircularProgressIndicator(color: Color(0xFF8B5CF6)))
+              : RefreshIndicator(
+                  color: const Color(0xFF8B5CF6),
+                  backgroundColor: _kCard,
+                  onRefresh: _loadExternalMethods,
+                  child: _externalMethods.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            const SizedBox(height: 80),
+                            _buildEmptyState(
+                              icon: Icons.outbox_outlined,
+                              title: 'لا توجد طرق سحب خارجي مضافة',
+                              subtitle: 'أضف طرق سحب (مثل شام كاش أو USDT) ليختارها المستخدم عند السحب خارج التطبيق',
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+                          itemCount: _externalMethods.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 12),
+                          itemBuilder: (_, i) => _buildExternalMethodCard(_externalMethods[i]),
+                        ),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildExternalMethodCard(dynamic method) {
+    final isActive = method['isActive'] == true;
+    final requiredFields = (method['requiredFields'] is List)
+        ? List<String>.from(method['requiredFields'].map((e) => e.toString()))
+        : <String>[];
+    final description = (method['description'] ?? '').toString();
+    final statusColor = isActive ? _kGreen : const Color(0xFF94A3B8);
+
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 200),
+      opacity: isActive ? 1 : 0.65,
+      child: Container(
+        decoration: BoxDecoration(
+          color: _kCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  _serviceImage(method['imageUrl'], size: 52, radius: 14),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                (method['name'] ?? '').toString(),
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14.5),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: statusColor.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: statusColor.withValues(alpha: 0.4)),
+                              ),
+                              child: Text(
+                                isActive ? 'مفعّلة' : 'معطّلة',
+                                style: TextStyle(color: statusColor, fontSize: 10.5, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (description.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white60, fontSize: 11.5),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (requiredFields.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'الحقول المطلوبة من المستخدم:',
+                      style: TextStyle(color: Colors.white54, fontSize: 10.5, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final f in requiredFields)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: _kInner,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.35)),
+                            ),
+                            child: Text(f, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.03),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+                border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
+              ),
+              child: Row(
+                children: [
+                  Transform.scale(
+                    scale: 0.8,
+                    child: Switch(
+                      value: isActive,
+                      activeThumbColor: Colors.white,
+                      activeTrackColor: _kGreen,
+                      inactiveThumbColor: Colors.white60,
+                      inactiveTrackColor: Colors.white12,
+                      onChanged: (_) => _toggleExternalMethodActive(method),
+                    ),
+                  ),
+                  Text(
+                    isActive ? 'ظاهرة للمستخدمين' : 'مخفية',
+                    style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: _kAccent),
+                    icon: const Icon(Icons.edit_rounded, size: 16),
+                    label: const Text('تعديل', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    onPressed: () => _openExternalMethodForm(method: method),
+                  ),
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      backgroundColor: _kRed.withValues(alpha: 0.1),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.delete_outline_rounded, color: _kRed, size: 18),
+                    tooltip: 'حذف الطريقة',
+                    onPressed: () => _deleteExternalMethod(method),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
